@@ -1,6 +1,5 @@
 import { AgentSounds } from "./AgentSounds";
 import { NotchEdgeDelay } from "./NotchEdgeDelay";
-import { NetWidgetMode } from "./NetWidgetMode";
 import { RamWidgetMode } from "./RamWidgetMode";
 import { FpsCounterAccess } from "./FpsCounterAccess";
 import { NotchHotkey } from "./NotchHotkey";
@@ -452,7 +451,7 @@ export function NotchTab({
           value={ccLayout}
           onChange={changeCcLayout}
           onReset={resetCcLayout}
-          customized={Boolean(ccLayout.tiles || ccLayout.buttons || ccLayout.sliders)}
+          customized={Boolean(ccLayout.tiles || ccLayout.sliders)}
         />
       </SettingSection>
 
@@ -559,7 +558,6 @@ export function NotchTab({
 
       <SettingSection id="notch-widgets" title={t("notch.widgets.group")}>
         <StatusWidgetConfig value={statusWidgets} onChange={handleWidgetsChange} hasBattery={hasBattery} />
-        <NetWidgetMode />
         <RamWidgetMode />
         <FpsCounterAccess />
       </SettingSection>

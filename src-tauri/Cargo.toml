@@ -93,7 +93,9 @@ base64 = "0.22"
 tauri-plugin-autostart = "2.5.1"
 window-vibrancy = "0.7.1"
 wmi = "0.14"
-tokio = { version = "1", features = ["time", "sync"] }
+tokio = { version = "1", features = ["time", "sync", "io-util", "net", "rt"] }
+tokio-tungstenite = "0.24"
+futures-util = "0.3"
 webview2-com = "0.38"
 image = "0.25"
 tauri-plugin-drag = "2.1.1"
@@ -105,6 +107,9 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 keyring = { version = "3", features = ["windows-native"] }
 rrule = "0.14"
 chrono-tz = "0.10"
+rcgen = "0.12"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+tokio-rustls = "0.26"
 
 
 [profile.release]

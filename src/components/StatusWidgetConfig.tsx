@@ -24,7 +24,6 @@ import {
   Cpu,
   MemoryStick,
   HardDrive,
-  ArrowUpDown,
   Gpu,
   Gauge,
   X,
@@ -52,7 +51,6 @@ const WIDGET_DEFS: WidgetDef[] = [
   { id: "cpu", icon: Cpu, color: "#f97316" },
   { id: "ram", icon: MemoryStick, color: "#a78bfa" },
   { id: "disk", icon: HardDrive, color: "#38bdf8" },
-  { id: "net", icon: ArrowUpDown, color: "#2dd4bf" },
   { id: "gpu", icon: Gpu, color: "#f472b6" },
   { id: "fps", icon: Gauge, color: "#facc15" },
 ];

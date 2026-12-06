@@ -15,16 +15,14 @@ export function parsePanelOrder(raw: string | null | undefined): PanelId[] | nul
   }
 }
 
-export const CC_TILES = ["network", "dock-mode", "bluetooth", "notch-mode"] as const;
-export const CC_BUTTONS = ["dnd", "airplane", "mic", "hotspot", "battery-saver", "tray", "notifications", "settings", "restart"] as const;
+export const CC_TILES = ["network", "dock-mode", "bluetooth", "notch-mode", "phone"] as const;
 export const CC_SLIDERS = ["volume", "brightness"] as const;
 
-export type CcKind = "tiles" | "buttons" | "sliders";
+export type CcKind = "tiles" | "sliders";
 export type CcLayout = Partial<Record<CcKind, string[]>>;
 
 export const CC_DEFAULTS: Record<CcKind, readonly string[]> = {
   tiles: CC_TILES,
-  buttons: CC_BUTTONS,
   sliders: CC_SLIDERS,
 };
 
@@ -39,7 +37,6 @@ export function parseCcLayout(raw: string | null | undefined): CcLayout {
     const parsed = JSON.parse(raw);
     return {
       tiles: valid(parsed?.tiles, CC_TILES),
-      buttons: valid(parsed?.buttons, CC_BUTTONS),
       sliders: valid(parsed?.sliders, CC_SLIDERS),
     };
   } catch {
@@ -50,7 +47,6 @@ export function parseCcLayout(raw: string | null | undefined): CcLayout {
 export function resolveCcLayout(layout: CcLayout): Record<CcKind, string[]> {
   return {
     tiles: layout.tiles ?? [...CC_TILES],
-    buttons: layout.buttons ?? [...CC_BUTTONS],
     sliders: layout.sliders ?? [...CC_SLIDERS],
   };
 }
