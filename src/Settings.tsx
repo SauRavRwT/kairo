@@ -254,6 +254,8 @@ function SettingsApp() {
               toggleDockIconOnly={settings.toggleDockIconOnly}
               dockAdaptive={settings.dockAdaptive}
               toggleDockAdaptive={settings.toggleDockAdaptive}
+              autoPopupInterval={settings.autoPopupInterval}
+              setAutoPopupIntervalValue={settings.setAutoPopupIntervalValue}
               startIcon={settings.startIcon}
               handleStartIconChange={settings.handleStartIconChange}
               dockWinNumberEnabled={settings.dockWinNumberEnabled}

@@ -364,25 +364,23 @@ pub fn open_native_tray(anchor: Option<(i32, i32)>) {
 
     let hidden_until_placed = HiddenUntilPlaced::new();
     let mut opened = false;
-    if !hidden {
-        if let Ok(auto) = automation() {
-            if let Ok(root) = unsafe { auto.ElementFromHandle(tray) } {
-                let button = find_show_hidden_icons_button(&auto, &root);
-                if button.is_none() {
-                    crate::diagnostics::log(&format!("tray: hidden icons button not found: {}", describe_elements(&auto, &root)));
-                }
-                if let Some(button) = button {
-                    if invoke_element(&button) {
-                        opened = true;
-                        for _ in 0..40 {
-                            if let Some(flyout) = find_overflow_window() {
-                                if unsafe { IsWindowVisible(flyout) }.as_bool() {
-                                    place_flyout(flyout, anchor);
-                                    break;
-                                }
+    if let Ok(auto) = automation() {
+        if let Ok(root) = unsafe { auto.ElementFromHandle(tray) } {
+            let button = find_show_hidden_icons_button(&auto, &root);
+            if button.is_none() {
+                crate::diagnostics::log(&format!("tray: hidden icons button not found: {}", describe_elements(&auto, &root)));
+            }
+            if let Some(button) = button {
+                if invoke_element(&button) {
+                    opened = true;
+                    for _ in 0..40 {
+                        if let Some(flyout) = find_overflow_window() {
+                            if unsafe { IsWindowVisible(flyout) }.as_bool() {
+                                place_flyout(flyout, anchor);
+                                break;
                             }
-                            std::thread::sleep(std::time::Duration::from_millis(5));
                         }
+                        std::thread::sleep(std::time::Duration::from_millis(5));
                     }
                 }
             }

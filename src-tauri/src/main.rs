@@ -23,6 +23,7 @@ mod launchers;
 mod hotkeys;
 mod connections;
 mod audio_devices;
+mod phone;
 mod i18n;
 mod shelf;
 mod agent_api;
@@ -57,6 +58,10 @@ unsafe extern "system" fn ctrl_handler(ctrl_type: u32) -> BOOL {
 }
 
 fn main() {
+    rustls::crypto::ring::default_provider()
+        .install_default()
+        .expect("Failed to install rustls CryptoProvider");
+
     let args: Vec<String> = std::env::args().collect();
     if let Some(code) = agent_api::run_cli(&args) {
         std::process::exit(code);
@@ -167,6 +172,8 @@ fn main() {
             sync_appbar,
             open_app,
             launch_new_instance,
+            open_file_location,
+            run_as_admin,
             update_dock_rect,
             update_notch_rect,
             focus_agent_window,
@@ -187,6 +194,7 @@ fn main() {
             get_installed_apps,
             save_pinned_apps,
             load_pinned_apps,
+            resync_taskbar_pins,
             clear_icon_cache,
             set_custom_icon,
             remove_custom_icon,
@@ -284,7 +292,9 @@ fn main() {
             calendar_sync::caldav_get_cache,
             ics::ics_add_link,
             ics::ics_remove_link,
-            ics::ics_detect
+            ics::ics_detect,
+            phone::get_phone_status,
+            phone::phone_disconnect
         ])
         .setup(|app| {
             startup::mark("setup started");
@@ -305,6 +315,7 @@ fn main() {
 
             crate::utils::init_settings_cache(app.handle());
             agent_api::start(app.handle().clone());
+            phone::start(app.handle().clone());
 
             #[cfg(not(debug_assertions))]
             std::thread::spawn(crate::uninstall_registry::heal_uninstall_registration);

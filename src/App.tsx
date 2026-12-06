@@ -1,5 +1,5 @@
 import { motion, AnimatePresence, useAnimation } from "framer-motion";
-import { useEffect, useState, useCallback, useRef, useMemo, memo } from "react";
+import React, { useEffect, useState, useCallback, useRef, useMemo, memo } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -17,6 +17,7 @@ import { NotchCalendar } from "./components/NotchCalendar";
 import { NotchClock, StopwatchReadout } from "./components/NotchClock";
 import { MediaSourceButton, type MediaSession } from "./components/MediaSourceButton";
 import { ConnectionsView } from "./components/ConnectionsView";
+import { PhoneView } from "./components/PhoneView";
 import { NotchTour, TOUR_STEPS } from "./components/NotchTour";
 import { useStopwatch } from "./hooks/useStopwatch";
 import { t as translate, useT } from "./i18n";
@@ -41,16 +42,8 @@ import {
   Cpu,
   MemoryStick,
   HardDrive,
-  ArrowUpDown,
-  Wifi,
-  WifiOff,
-  EthernetPort,
   Gpu,
   Gauge,
-  Plane,
-  Mic,
-  MicOff,
-  RadioTower,
 } from "lucide-react";
 import { setVisibleInterval } from "./hooks/visibleInterval";
 
@@ -148,16 +141,6 @@ function EthernetIcon() {
   );
 }
 
-function TrayIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="3" width="6" height="6" rx="1" />
-      <rect x="15" y="3" width="6" height="6" rx="1" />
-      <rect x="15" y="15" width="6" height="6" rx="1" />
-      <rect x="3" y="15" width="6" height="6" rx="1" />
-    </svg>
-  );
-}
 
 function BatteryIcon({ charging, level, threshold = 20 }: { charging: boolean; level: number; threshold?: number }) {
   const percentage = Math.min(Math.max(level, 0), 100);
@@ -270,11 +253,6 @@ interface GpuStats {
   temperature: number | null;
 }
 
-interface QuickToggles {
-  airplane: boolean;
-  micMuted: boolean | null;
-  hotspot: boolean | null;
-}
 
 interface FpsStats {
   access: "granted" | "signout" | "needs-access";
@@ -460,20 +438,17 @@ function App() {
   const wifiConnected = wifiStatus?.connected ?? false;
   const [bluetoothEnabled, setBluetoothEnabled] = useState(true);
   const [settingsLegacyMode, setSettingsLegacyMode] = useState(() => localStorage.getItem("kairo-legacy-mode") === "true");
-  const [ccView, setCcView] = useState<'main' | 'wifi' | 'bluetooth' | 'audio'>('main');
-  const showConnections = !settingsLegacyMode && ccView !== 'main';
+  const [ccView, setCcView] = useState<'main' | 'wifi' | 'bluetooth' | 'audio' | 'phone'>('main');
+  const showConnections = !settingsLegacyMode && ccView !== 'main' && ccView !== 'phone';
+  const showPhone = !settingsLegacyMode && ccView === 'phone';
   const [lanStatus, setLanStatus] = useState<{ present: boolean; connected: boolean; name: string } | null>(null);
   const showLan = !settingsLegacyMode && !!lanStatus?.connected && !(wifiStatus?.enabled && wifiStatus.connected);
-  const [batterySaverEnabled, setBatterySaverEnabled] = useState(false);
   const [currentBrightness, setCurrentBrightness] = useState(50);
 
   // System metrics for status widgets
   const [cpuUsage, setCpuUsage] = useState(0);
   const [ramUsage, setRamUsage] = useState(0);
   const [diskSpace, setDiskSpace] = useState(0);
-  const [netWidgetMode, setNetWidgetMode] = useState(() => localStorage.getItem("kairo-net-widget-mode") === "status" ? "status" : "speed");
-  const [netUpSpeed, setNetUpSpeed] = useState(0);
-  const [netDownSpeed, setNetDownSpeed] = useState(0);
   const [ramUsedGb, setRamUsedGb] = useState(0);
   const [ramTotalGb, setRamTotalGb] = useState(0);
   const [ramWidgetMode, setRamWidgetMode] = useState(() => localStorage.getItem("kairo-ram-widget-mode") === "gb" ? "gb" : "percent");
@@ -497,7 +472,6 @@ function App() {
     if (raw === "auto-hide") return "smart";
     return raw;
   });
-  const [dndActive, setDndActive] = useState(false);
   const [dockEnabled, setDockEnabled] = useState(() => localStorage.getItem("kairo-dock-enabled") !== "false");
   const [isNotchHovered, setIsNotchHovered] = useState(false);
   const [agentActivity, setAgentActivity] = useState<AgentActivity | null>(null);
@@ -575,7 +549,7 @@ function App() {
     const observer = new ResizeObserver(updateRect);
     if (kairoRef.current) observer.observe(kairoRef.current);
 
-    const poll = setVisibleInterval(updateRect, 500);
+    const poll = setVisibleInterval(updateRect, 2000);
 
     return () => {
       window.removeEventListener('resize', updateRect);
@@ -833,7 +807,6 @@ function App() {
       const scaleVal = getVal("kairo-scale");
       if (scaleVal !== null) setScale(parseFloat(scaleVal));
 
-      setNetWidgetMode(getVal("kairo-net-widget-mode") === "status" ? "status" : "speed");
       setRamWidgetMode(getVal("kairo-ram-widget-mode") === "gb" ? "gb" : "percent");
 
       const widgetsVal = getVal("kairo-status-widgets");
@@ -938,7 +911,6 @@ function App() {
       "kairo-notch-mode-by-monitor": refreshNotchMode,
       "kairo-notch-monitor-mode": refreshNotchMode,
       "kairo-notch-monitor-id": refreshNotchMode,
-      "kairo-net-widget-mode": (value) => setNetWidgetMode(value === "status" ? "status" : "speed"),
       "kairo-ram-widget-mode": (value) => setRamWidgetMode(value === "gb" ? "gb" : "percent"),
       "kairo-status-widgets": (value) => {
         try {
@@ -1430,7 +1402,7 @@ function App() {
   useEffect(() => {
     if (kairoMode !== 'command-center') return;
     void refreshWifiStatus();
-    const interval = setVisibleInterval(() => void refreshWifiStatus(), 5000);
+    const interval = setVisibleInterval(() => void refreshWifiStatus(), 10000);
     return () => clearInterval(interval);
   }, [kairoMode, refreshWifiStatus]);
 
@@ -1451,47 +1423,14 @@ function App() {
   useEffect(() => {
     if (kairoMode !== 'command-center') return;
     refreshConnectionNames();
-    const interval = setVisibleInterval(refreshConnectionNames, 5000);
+    const interval = setVisibleInterval(refreshConnectionNames, 10000);
     return () => clearInterval(interval);
   }, [kairoMode, refreshConnectionNames]);
 
-  // Airplane mode, mic mute and hotspot, read only while the command center shows one of them.
-  const [quickToggles, setQuickToggles] = useState<QuickToggles | null>(null);
-  const [quickBusy, setQuickBusy] = useState<string | null>(null);
-  const showsQuickToggles = ["airplane", "mic", "hotspot"].some((id) => ccResolved.buttons.includes(id));
-  const refreshQuickToggles = useCallback(() => {
-    invoke<QuickToggles>("get_quick_toggles").then(setQuickToggles).catch(() => { });
-  }, []);
-  useEffect(() => {
-    if (kairoMode !== 'command-center' || !showsQuickToggles) return;
-    refreshQuickToggles();
-    const interval = setVisibleInterval(refreshQuickToggles, 5000);
-    return () => clearInterval(interval);
-  }, [kairoMode, showsQuickToggles, refreshQuickToggles]);
-
-  // Flip the button at once, then read the real state back once Windows has applied it.
-  const runQuickToggle = useCallback(async (id: string, command: string, args: Record<string, boolean>, optimistic: Partial<QuickToggles>) => {
-    if (quickBusy) return;
-    setQuickBusy(id);
-    setQuickToggles((prev) => (prev ? { ...prev, ...optimistic } : prev));
-    try {
-      await invoke(command, args);
-    } catch (e) {
-      console.error(`Failed to toggle ${id}:`, e);
-    } finally {
-      setQuickBusy(null);
-      refreshQuickToggles();
-      if (id === 'airplane') {
-        void refreshWifiStatus();
-        refreshConnectionNames();
-      }
-    }
-  }, [quickBusy, refreshQuickToggles, refreshWifiStatus, refreshConnectionNames]);
 
   // Load bluetooth/volume/brightness state on mount
   useEffect(() => {
     invoke<boolean>("get_bluetooth_state").then(setBluetoothEnabled).catch(() => { });
-    invoke<boolean>("get_battery_saver_state").then(setBatterySaverEnabled).catch(() => { });
     invoke<boolean>("has_battery").then((present) => {
       setHasBattery(present);
       localStorage.setItem("kairo-has-battery", String(present));
@@ -1500,11 +1439,6 @@ function App() {
       .then((state) => { setVolume(state.volume); setIsMuted(state.is_muted); })
       .catch(() => { });
     invoke<number>("get_brightness").then(setCurrentBrightness).catch(() => { });
-
-    const interval = setVisibleInterval(() => {
-      invoke<boolean>("get_battery_saver_state").then(setBatterySaverEnabled).catch(() => { });
-    }, 15000);
-    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -1525,14 +1459,12 @@ function App() {
         setRamUsedGb(m.ram_used_gb ?? 0);
         setRamTotalGb(m.ram_total_gb ?? 0);
         setDiskSpace(m.disk_free_gb);
-        setNetUpSpeed(m.net_up);
-        setNetDownSpeed(m.net_down);
       }).catch((e) => console.warn("metrics:", e));
     };
     fetchMetrics();
-    const interval = setVisibleInterval(fetchMetrics, 3000);
+    const interval = setVisibleInterval(fetchMetrics, isHovered ? 3000 : 10000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isHovered]);
 
   const gpuWidgetPlaced = statusWidgets.left.includes("gpu") || statusWidgets.right.includes("gpu");
   const fpsWidgetPlaced = statusWidgets.left.includes("fps") || statusWidgets.right.includes("fps");
@@ -1736,14 +1668,6 @@ function App() {
     }
   }, [bluetoothEnabled]);
 
-  // Battery Saver - opens settings (no public API to toggle without admin)
-  const openBatterySaverSettings = useCallback(async () => {
-    try {
-      await invoke("open_battery_saver_settings");
-    } catch (e) {
-      console.error("Failed to open Battery Saver settings:", e);
-    }
-  }, []);
 
 
   // Brightness change with throttling
@@ -1916,24 +1840,8 @@ function App() {
             <span className="label">{diskSpace}GB</span>
           </div>
         );
-      case "net": {
-        if (netWidgetMode === "status") {
-          const online = wifiConnected || !!lanStatus?.connected;
-          const Icon = showLan ? EthernetPort : online ? Wifi : WifiOff;
-          const tipKey = showLan ? "widgets.net.ethernet" : online ? "widgets.net.wifi" : "widgets.net.offline";
-          return (
-            <div className="passive-feature" key="net" {...tip(t(tipKey))}>
-              <Icon size={12} strokeWidth={2} />
-            </div>
-          );
-        }
-        return (
-          <div className="passive-feature" key="net" {...tip(t("widgets.net.tip"))}>
-            <ArrowUpDown size={12} strokeWidth={2} />
-            <span className="label">↑{formatBytes(netUpSpeed)} ↓{formatBytes(netDownSpeed)}</span>
-          </div>
-        );
-      }
+      case "net":
+        return null;
       case "gpu": {
         const usage = gpuStats?.usage ?? null;
         const temp = gpuStats?.temperature ?? null;
@@ -1978,11 +1886,6 @@ function App() {
     }
   };
 
-  const formatBytes = (bytes: number) => {
-    if (bytes < 1024) return `${bytes}B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}K`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)}M`;
-  };
 
   const collapseAfterShelfDrag = () => {
     setIsHovered(false);
@@ -2080,9 +1983,8 @@ function App() {
       if (!isHovered) return 36;
       const tileRows = Math.ceil(ccResolved.tiles.length / 2);
       const tilesH = tileRows ? tileRows * 42 + (tileRows - 1) * 10 + 14 : 0;
-      const buttonsH = ccResolved.buttons.length ? 44 : 0;
       const slidersH = ccResolved.sliders.length ? ccResolved.sliders.length * 22 + (ccResolved.sliders.length - 1) * 12 + 14 : 0;
-      return 46 + tilesH + buttonsH + slidersH;
+      return 46 + tilesH + slidersH;
     }
     if (kairoMode === 'status') return 36;
     if (isMusicMode && isHovered) {
@@ -2645,14 +2547,71 @@ function App() {
                   >
                     {showConnections && (
                       <ConnectionsView
-                        kind={ccView}
+                        kind={ccView as 'wifi' | 'bluetooth' | 'audio'}
                         onBack={() => setCcView('main')}
                         onOpenWindowsSettings={() => { invoke(ccView === 'wifi' ? 'open_wifi_settings' : ccView === 'audio' ? 'open_sound_settings' : 'open_bluetooth_settings'); }}
                         tip={tip}
                       />
                     )}
+                    {showPhone && (
+                      <PhoneView onBack={() => setCcView('main')} />
+                    )}
 
-                    <div style={{ display: showConnections ? 'none' : 'contents' }}>
+                    <div style={{ display: (showConnections || showPhone) ? 'none' : 'contents' }}>
+                    {/* Classic Sliders Area — at top for quick access */}
+                    <div className="cc-classic-sliders-area" style={ccResolved.sliders.length ? undefined : { display: 'none' }}>
+                      {/* Volume Slider */}
+                      <div className="cc-classic-slider-row" style={ccStyle("sliders", "volume")} onWheel={handleVolumeWheel}>
+                        <div
+                          className={`cc-classic-slider-label${settingsLegacyMode ? '' : ' clickable'}`}
+                          {...(settingsLegacyMode ? {} : tip(audioOutputName ?? t('cc.outputDevice')))}
+                          onClick={settingsLegacyMode ? undefined : (e) => { e.stopPropagation(); setCcView('audio'); }}
+                        >
+                          <VolumeLowIcon style={{ opacity: 0.5 }} />
+                          <span>{t("cc.volume")}</span>
+                          {!settingsLegacyMode && <span className="cc-label-more">›</span>}
+                        </div>
+                        <div className="cc-classic-slider-track">
+                          <input
+                            type="range"
+                            min="0"
+                            max="1"
+                            step="0.01"
+                            value={displayVolume}
+                            onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            className="cc-classic-input"
+                          />
+                          <div className="cc-classic-fill" style={{ width: `${displayVolume * 100}%` }} />
+                        </div>
+                        <span className="cc-classic-percentage">{Math.round(displayVolume * 100)}%</span>
+                      </div>
+
+                      {/* Brightness Slider */}
+                      <div className="cc-classic-slider-row" style={ccStyle("sliders", "brightness")} onWheel={handleBrightnessWheel}>
+                        <div className="cc-classic-slider-label">
+                          <BrightnessLowIcon />
+                          <span>{t("cc.brightness")}</span>
+                        </div>
+                        <div className="cc-classic-slider-track">
+                          <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            step="1"
+                            value={currentBrightness}
+                            onChange={(e) => handleBrightnessChange(parseInt(e.target.value))}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            className="cc-classic-input"
+                          />
+                          <div className="cc-classic-fill" style={{ width: `${currentBrightness}%` }} />
+                        </div>
+                        <span className="cc-classic-percentage">{currentBrightness}%</span>
+                      </div>
+                    </div>
+
                     {/* Pills Grid */}
                     <div className="cc-pills-grid" style={ccResolved.tiles.length ? undefined : { display: 'none' }}>
                       {/* Wi-Fi Pill */}
@@ -2732,160 +2691,26 @@ function App() {
                           <span className="cc-pill-status">{notchMode === 'fixed' ? t('common.fixed') : notchMode === 'smart' ? t('common.smart') : t('common.peek')}</span>
                         </div>
                       </div>
-                    </div>
 
-                    {/* Circular Actions Row */}
-                    <div className="cc-circular-actions-row" style={ccResolved.buttons.length ? undefined : { display: 'none' }}>
-                      <button
-                        className={`cc-circular-btn ${dndActive ? 'active' : ''}`}
-                        style={ccStyle("buttons", "dnd")}
-                        {...tip(t("cc.dnd"))}
-                        onClick={(e) => { e.stopPropagation(); setDndActive(prev => !prev); }}
+                      {/* Phone Pill */}
+                      <div
+                        className="cc-pill-tile"
+                        style={ccStyle("tiles", "phone")}
+                        onClick={(e) => { e.stopPropagation(); setCcView('phone'); }}
                       >
-                        <MoonIcon />
-                      </button>
-                      <button
-                        className={`cc-circular-btn ${quickToggles?.airplane ? 'active' : ''}`}
-                        style={ccStyle("buttons", "airplane")}
-                        {...tip(t("cc.airplane"))}
-                        disabled={quickBusy === 'airplane'}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!quickToggles) return;
-                          const next = !quickToggles.airplane;
-                          void runQuickToggle('airplane', 'set_airplane_mode', { enabled: next }, { airplane: next });
-                        }}
-                        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); invoke("open_airplane_mode_settings"); }}
-                      >
-                        <Plane size={15} strokeWidth={2.4} />
-                      </button>
-                      <button
-                        className={`cc-circular-btn ${quickToggles?.micMuted ? 'active' : ''} ${quickToggles && quickToggles.micMuted === null ? 'unavailable' : ''}`}
-                        style={ccStyle("buttons", "mic")}
-                        {...tip(quickToggles && quickToggles.micMuted === null ? t("cc.mic.none") : quickToggles?.micMuted ? t("cc.mic.muted") : t("cc.mic"))}
-                        disabled={quickBusy === 'mic'}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!quickToggles) return;
-                          if (quickToggles.micMuted === null) { invoke("open_sound_settings"); return; }
-                          const next = !quickToggles.micMuted;
-                          void runQuickToggle('mic', 'set_mic_muted', { muted: next }, { micMuted: next });
-                        }}
-                        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); invoke("open_sound_settings"); }}
-                      >
-                        {quickToggles?.micMuted ? <MicOff size={15} strokeWidth={2.4} /> : <Mic size={15} strokeWidth={2.4} />}
-                      </button>
-                      <button
-                        className={`cc-circular-btn ${quickToggles?.hotspot ? 'active' : ''} ${quickToggles && quickToggles.hotspot === null ? 'unavailable' : ''}`}
-                        style={ccStyle("buttons", "hotspot")}
-                        {...tip(quickToggles && quickToggles.hotspot === null ? t("cc.hotspot.unavailable") : t("cc.hotspot"))}
-                        disabled={quickBusy === 'hotspot'}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!quickToggles) return;
-                          if (quickToggles.hotspot === null) { invoke("open_hotspot_settings"); return; }
-                          const next = !quickToggles.hotspot;
-                          void runQuickToggle('hotspot', 'set_hotspot', { enabled: next }, { hotspot: next });
-                        }}
-                        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); invoke("open_hotspot_settings"); }}
-                      >
-                        <RadioTower size={15} strokeWidth={2.4} />
-                      </button>
-                      <button
-                        className={`cc-circular-btn ${batterySaverEnabled ? 'active' : ''}`}
-                        style={ccStyle("buttons", "battery-saver")}
-                        {...tip(t("cc.batterySaver"))}
-                        onClick={(e) => { e.stopPropagation(); openBatterySaverSettings(); }}
-                      >
-                        <BatterySaverIcon />
-                      </button>
-                      <button
-                        className="cc-circular-btn"
-                        style={ccStyle("buttons", "tray")}
-                        {...tip(t("cc.tray"))}
-                        onClick={(e) => { e.stopPropagation(); invoke("open_tray_window"); }}
-                      >
-                        <TrayIcon />
-                      </button>
-                      <button
-                        className="cc-circular-btn"
-                        style={ccStyle("buttons", "notifications")}
-                        {...tip(t("cc.notifications"))}
-                        onClick={(e) => { e.stopPropagation(); invoke("open_notification_center"); }}
-                      >
-                        <BellIcon />
-                      </button>
-                      <button
-                        className="cc-circular-btn"
-                        style={ccStyle("buttons", "settings")}
-                        {...tip(t("cc.settings"))}
-                        onClick={(e) => { e.stopPropagation(); openSettingsWindow(); }}
-                      >
-                        <SettingsIcon />
-                      </button>
-                      <button
-                        className="cc-circular-btn"
-                        style={ccStyle("buttons", "restart")}
-                        {...tip(t("general.restart"))}
-                        onClick={(e) => { e.stopPropagation(); invoke("restart_kairo"); }}
-                      >
-                        <ReloadIcon />
-                      </button>
-                    </div>
-
-                    {/* Classic Sliders Area */}
-                    <div className="cc-classic-sliders-area" style={ccResolved.sliders.length ? undefined : { display: 'none' }}>
-                      {/* Volume Slider */}
-                      <div className="cc-classic-slider-row" style={ccStyle("sliders", "volume")} onWheel={handleVolumeWheel}>
-                        <div
-                          className={`cc-classic-slider-label${settingsLegacyMode ? '' : ' clickable'}`}
-                          {...(settingsLegacyMode ? {} : tip(audioOutputName ?? t('cc.outputDevice')))}
-                          onClick={settingsLegacyMode ? undefined : (e) => { e.stopPropagation(); setCcView('audio'); }}
-                        >
-                          <VolumeLowIcon style={{ opacity: 0.5 }} />
-                          <span>{t("cc.volume")}</span>
-                          {!settingsLegacyMode && <span className="cc-label-more">›</span>}
+                        <div className="cc-pill-icon-wrapper">
+                          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18"/></svg>
                         </div>
-                        <div className="cc-classic-slider-track">
-                          <input
-                            type="range"
-                            min="0"
-                            max="1"
-                            step="0.01"
-                            value={displayVolume}
-                            onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-                            onPointerDown={(e) => e.stopPropagation()}
-                            onClick={(e) => e.stopPropagation()}
-                            className="cc-classic-input"
-                          />
-                          <div className="cc-classic-fill" style={{ width: `${displayVolume * 100}%` }} />
+                        <div className="cc-pill-info">
+                          <span className="cc-pill-title">{t("phone.title")}</span>
+                          <span className="cc-pill-status">{t("phone.disconnected")}</span>
                         </div>
-                        <span className="cc-classic-percentage">{Math.round(displayVolume * 100)}%</span>
-                      </div>
-
-                      {/* Brightness Slider */}
-                      <div className="cc-classic-slider-row" style={ccStyle("sliders", "brightness")} onWheel={handleBrightnessWheel}>
-                        <div className="cc-classic-slider-label">
-                          <BrightnessLowIcon />
-                          <span>{t("cc.brightness")}</span>
-                        </div>
-                        <div className="cc-classic-slider-track">
-                          <input
-                            type="range"
-                            min="0"
-                            max="100"
-                            step="1"
-                            value={currentBrightness}
-                            onChange={(e) => handleBrightnessChange(parseInt(e.target.value))}
-                            onPointerDown={(e) => e.stopPropagation()}
-                            onClick={(e) => e.stopPropagation()}
-                            className="cc-classic-input"
-                          />
-                          <div className="cc-classic-fill" style={{ width: `${currentBrightness}%` }} />
-                        </div>
-                        <span className="cc-classic-percentage">{currentBrightness}%</span>
+                        <span className="cc-pill-more" onClick={(e) => { e.stopPropagation(); setCcView('phone'); }}>›</span>
                       </div>
                     </div>
+
+
+
                     </div>
                   </motion.div>
                 )}
@@ -3037,15 +2862,6 @@ function BluetoothIcon() {
   );
 }
 
-function SettingsIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.9 }}>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-    </svg>
-  );
-}
-
 function BrightnessLowIcon() {
   return (
     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.5 }}>
@@ -3054,13 +2870,6 @@ function BrightnessLowIcon() {
   );
 }
 
-function MoonIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-    </svg>
-  );
-}
 
 function DockIcon() {
   return (
@@ -3083,32 +2892,31 @@ function NotchIcon() {
   );
 }
 
-function BellIcon() {
+class NotchErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError() { return { hasError: true }; }
+  componentDidCatch(error: Error) {
+    console.error("Notch render error:", error);
+  }
+  render() {
+    if (this.state.hasError) {
+      setTimeout(() => this.setState({ hasError: false }), 800);
+      return null;
+    }
+    return this.props.children;
+  }
+}
+
+function WrappedApp() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9z" />
-      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-    </svg>
+    <NotchErrorBoundary>
+      <App />
+    </NotchErrorBoundary>
   );
 }
 
-function ReloadIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
-    </svg>
-  );
-}
-
-function BatterySaverIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="2" y="7" width="16" height="10" rx="2" />
-      <path d="M22 11v2" />
-      <path d="M6 12h4l2-3v6l-2-3H6" />
-    </svg>
-  );
-}
-
-export default App;
+export default WrappedApp;
 

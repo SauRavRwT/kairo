@@ -160,6 +160,9 @@ export function useSettings() {
   const [dockAdaptive, setDockAdaptive] = useState(
     () => localStorage.getItem("kairo-dock-adaptive") === "true"
   );
+  const [autoPopupInterval, setAutoPopupInterval] = useState(
+    () => Number(localStorage.getItem("kairo-dock-auto-popup") || "0")
+  );
   const [dockWinNumberEnabled, setDockWinNumberEnabled] = useState(
     () => localStorage.getItem("kairo-dock-win-number-enabled") !== "false"
   );
@@ -806,6 +809,11 @@ export function useSettings() {
     saveSetting("kairo-dock-adaptive", String(next));
   };
 
+  const setAutoPopupIntervalValue = (seconds: number) => {
+    setAutoPopupInterval(seconds);
+    saveSetting("kairo-dock-auto-popup", String(seconds));
+  };
+
   const toggleDockWinNumber = () => {
     const next = !dockWinNumberEnabled;
     setDockWinNumberEnabled(next);
@@ -1223,6 +1231,8 @@ export function useSettings() {
     handleStartIconChange,
     dockAdaptive,
     toggleDockAdaptive,
+    autoPopupInterval,
+    setAutoPopupIntervalValue,
     dockWinNumberEnabled,
     toggleDockWinNumber,
     dockMixedReorder,

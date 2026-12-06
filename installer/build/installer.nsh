@@ -54,6 +54,10 @@
 ; early (before any MUI_PAGE_* macro is inserted).
 !define MUI_CUSTOMFUNCTION_GUIINIT KairoGuiInit
 
+; Force dark colors on every wizard page's inner dialog so light-mode
+; Windows doesn't bleed through behind the MUI2 controls.
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW KairoDarkifyPage
+
 ; Runs once, when the main installer window is first created — before any
 ; wizard page is shown. Controls created here as children of $HWNDPARENT (the
 ; persistent outer frame) stay visible across every page, since MUI2 swaps
@@ -89,6 +93,20 @@ Function KairoGuiInit
   Pop $R4
   SetCtlColors $R4 "${KAIRO_DECOR}" "${KAIRO_DECOR}"
   EnableWindow $R4 0
+FunctionEnd
+
+; Style every child control inside the inner dialog so the dark background
+; extends to labels, buttons, path fields, etc. — no light-mode bleed.
+Function KairoDarkifyPage
+  FindWindow $R9 "#32770" "" $HWNDPARENT
+  ${If} $R9 != 0
+    SetCtlColors $R9 "${KAIRO_TEXT}" "${KAIRO_BG}"
+    System::Call 'user32::GetWindow(i $R9, i 5) i .r9'
+    ${While} $9 != 0
+      SetCtlColors $9 "${KAIRO_TEXT}" "${KAIRO_BG}"
+      System::Call 'user32::GetWindow(i $9, i 2) i .r9'
+    ${EndWhile}
+  ${EndIf}
 FunctionEnd
 
 Function KairoCloseClick

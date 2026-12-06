@@ -12,8 +12,9 @@ import { useT } from './i18n';
 import { PlayIcon, PauseIcon, SkipBackIcon, SkipForwardIcon } from './icons';
 import { setVisibleInterval } from "./hooks/visibleInterval";
 import { appAttention } from "./attention";
+import { ApplicationHub } from "./components/ApplicationHub";
 
-interface AppInfo {
+export interface AppInfo {
   name: string;
   path: string;
   icon: string | null;
@@ -46,7 +47,7 @@ export function appIdentity(p: string, executable?: string, name?: string) {
   return normalized;
 }
 
-const itemKey = (app: AppInfo) => appIdentity(app.path, app.executable, app.name);
+export const itemKey = (app: AppInfo) => appIdentity(app.path, app.executable, app.name);
 
 // Fuzzy identity: a running window and its installed or pinned entry can have different
 // paths (exe, .lnk, AUMID), so exact keys miss.
@@ -466,6 +467,7 @@ const Dock = memo(function Dock() {
   const [trayFlyoutOpen, setTrayFlyoutOpen] = useState(false);
   const trayRequestedRef = useRef(false);
   const [dockAdaptive, setDockAdaptive] = useState(() => localStorage.getItem("kairo-dock-adaptive") === "true");
+  const [autoPopupInterval, setAutoPopupInterval] = useState(() => Number(localStorage.getItem("kairo-dock-auto-popup") || "0"));
   const [startIcon, setStartIcon] = useState(() => localStorage.getItem("kairo-start-icon") || "default");
   const [isMaximized, setIsMaximized] = useState(false);
   const [dockMixedReorder, setDockMixedReorder] = useState(() => localStorage.getItem("kairo-dock-mixed-reorder") === "true");
@@ -500,11 +502,13 @@ const Dock = memo(function Dock() {
   const pinnedItemsRef = useRef<AppInfo[]>([]);
   const handleAppClickRef = useRef<(app: AppInfo) => void>(() => {});
 
+
   useEffect(() => {
     const onResize = () => setViewportWidth(window.innerWidth);
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
 
 
 
@@ -552,6 +556,16 @@ const Dock = memo(function Dock() {
       (dockMode === 'smart' && isOverlapped && interactionState === 'none') ||
       (dockMode === 'peek' && interactionState === 'none')
     ));
+
+  useEffect(() => {
+    if (!autoPopupInterval || dockMode === 'fixed') return;
+    const ms = autoPopupInterval * 1000;
+    const timer = setInterval(() => {
+      setInteractionState('active');
+      setTimeout(() => setInteractionState('grace'), 3000);
+    }, ms);
+    return () => clearInterval(timer);
+  }, [autoPopupInterval, dockMode]);
 
   // Adaptive mode (fixed dock): stretch to a full-width taskbar while a window is maximized.
   const isAdaptive = dockAdaptive && dockMode === 'fixed' && isMaximized && isExpanded && !isHidden;
@@ -619,7 +633,7 @@ const Dock = memo(function Dock() {
     const observer = new ResizeObserver(updateRect);
     if (dockRef.current) observer.observe(dockRef.current);
 
-    const poll = setVisibleInterval(updateRect, 500);
+    const poll = setVisibleInterval(updateRect, 2000);
 
     return () => {
       window.removeEventListener('resize', updateRect);
@@ -673,6 +687,8 @@ const Dock = memo(function Dock() {
       const adaptive = getVal("kairo-dock-adaptive", "false");
       setDockAdaptive(adaptive === "true");
 
+      setAutoPopupInterval(Number(getVal("kairo-dock-auto-popup", "0")) || 0);
+
       const startIconVal = getVal("kairo-start-icon", "default") || "default";
       setStartIcon(startIconVal);
 
@@ -682,9 +698,11 @@ const Dock = memo(function Dock() {
       const scaleVal = getVal("kairo-scale");
       if (scaleVal !== null) setScale(parseFloat(scaleVal));
 
-      const pinned = await invoke<AppInfo[]>('load_pinned_apps');
-      setPinnedApps(pinned.map(a => ({ ...a, is_pinned: true })));
-      pinned.forEach(app => fetchIcon(app.path));
+      try {
+        const pinned = await invoke<AppInfo[]>('load_pinned_apps');
+        setPinnedApps(pinned.map(a => ({ ...a, is_pinned: true })));
+        pinned.forEach(app => fetchIcon(app.path));
+      } catch (_) {}
 
 
       // Load custom icons
@@ -1354,7 +1372,7 @@ const Dock = memo(function Dock() {
     }
     const refresh = () => invoke<AppMediaSession[]>('get_app_media_sessions').then(setMediaSessions).catch(() => {});
     refresh();
-    const timer = setVisibleInterval(refresh, 2000);
+    const timer = setVisibleInterval(refresh, 3000);
     return () => clearInterval(timer);
   }, [previewAppId]);
 
@@ -1843,6 +1861,7 @@ const Dock = memo(function Dock() {
                   onClick={(e) => { e.stopPropagation(); invoke('show_desktop').catch(() => { }); }}
                 />
               )}
+
             </motion.div>
           )}
         </AnimatePresence>
@@ -1992,9 +2011,9 @@ const Dock = memo(function Dock() {
 
       <AnimatePresence>
         {showAddPopup && (
-          <AddAppPopup 
+          <ApplicationHub
             containerRef={popupRef}
-            onClose={closePopup} 
+            onClose={closePopup}
             onAdd={(app: AppInfo) => { togglePin(app); closePopup(); }}
             scale={scale}
             runningApps={activeApps}
@@ -2021,294 +2040,5 @@ const Dock = memo(function Dock() {
     </div>
   );
 });
-
-function AddAppPopup({
-  onClose,
-  onAdd,
-  containerRef,
-  scale,
-  runningApps,
-  pinned,
-  bottom
-}: {
-  onClose: () => void;
-  onAdd: (app: AppInfo) => void;
-  containerRef: React.RefObject<HTMLDivElement | null>;
-  scale: number;
-  runningApps: AppInfo[];
-  pinned: AppInfo[];
-  bottom: number;
-}) {
-  const t = useT();
-  const [apps, setApps] = useState<AppInfo[]>([]);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [listIcons, setListIcons] = useState<Record<string, string>>({});
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const mountedRef = useRef(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search), 150);
-    return () => clearTimeout(timer);
-  }, [search]);
-
-  useEffect(() => {
-    invoke('set_window_keyboard_focus', { enabled: true })
-      .catch(() => {})
-      .finally(() => inputRef.current?.focus());
-    return () => {
-      invoke('set_window_keyboard_focus', { enabled: false }).catch(() => {});
-    };
-  }, []);
-
-  // Reset selection when search changes
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [debouncedSearch]);
-
-  // Running apps that aren't pinned: already in memory, so the default view is instant.
-  // Matching is fuzzy, a pinned .lnk and its running .exe are the same app.
-  const runningSuggestions = useMemo(
-    () => runningApps.filter((a) => a.path !== "start" && !pinned.some((p) => isSameApp(p, a))),
-    [runningApps, pinned]
-  );
-
-  const sections = useMemo(() => {
-    const s = debouncedSearch.trim().toLowerCase();
-    // No query: running apps, then everything installed, minus what's pinned.
-    // The backend already drops helper entries.
-    if (!s) {
-      const runningIds = new Set(runningSuggestions.map((a) => itemKey(a)));
-      const rest = apps
-        .filter(
-          (a) =>
-            a.path !== "start" &&
-            !pinned.some((p) => isSameApp(p, a)) &&
-            !runningIds.has(itemKey(a))
-        )
-        .slice(0, 60);
-      const out: { title: string | null; items: AppInfo[] }[] = [];
-      if (runningSuggestions.length > 0)
-        out.push({ title: t("dockmenu.running"), items: runningSuggestions });
-      if (rest.length > 0) out.push({ title: t("dockmenu.allApps"), items: rest });
-      return out;
-    }
-    const starts: AppInfo[] = [];
-    const contains: AppInfo[] = [];
-    for (const a of apps) {
-      // Search covers pinned apps too.
-      if (a.path === "start") continue;
-      const n = a.name.toLowerCase();
-      if (n.startsWith(s)) starts.push(a);
-      else if (n.includes(s)) contains.push(a);
-    }
-    const byName = (x: AppInfo, y: AppInfo) => x.name.localeCompare(y.name);
-    starts.sort(byName);
-    contains.sort(byName);
-    return [{ title: null, items: [...starts, ...contains].slice(0, 50) }];
-  }, [apps, debouncedSearch, pinned, runningSuggestions]);
-
-  // Flat selectable list; section headers are not selectable.
-  const flat = useMemo(() => sections.flatMap((s) => s.items), [sections]);
-  const flatIndex = useMemo(() => new Map(flat.map((a, i) => [a, i])), [flat]);
-
-  // Keep selection in range as results narrow.
-  useEffect(() => {
-    setSelectedIndex((i) => Math.min(i, Math.max(0, flat.length - 1)));
-  }, [flat.length]);
-
-  // Scroll on keyboard nav only, doing it on mount yanks the list.
-  useEffect(() => {
-    if (!mountedRef.current) {
-      mountedRef.current = true;
-      return;
-    }
-    if (!listRef.current) return;
-    const row = listRef.current.querySelector(
-      `[data-idx="${selectedIndex}"]`
-    ) as HTMLElement | null;
-    if (row) row.scrollIntoView({ block: "nearest" });
-  }, [selectedIndex]);
-
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const res = await invoke<AppInfo[]>("get_installed_apps");
-        setApps(res.sort((a, b) => a.name.localeCompare(b.name)));
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, []);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-        return;
-      }
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setSelectedIndex((i) => Math.min(i + 1, flat.length - 1));
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setSelectedIndex((i) => Math.max(i - 1, 0));
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        const target = flat[selectedIndex];
-        if (!target) return;
-        // Already on the dock: just dismiss, never pin twice.
-        if (pinned.some((p) => isSameApp(p, target))) onClose();
-        else onAdd(target);
-      }
-    };
-    const handleMouseDown = (e: MouseEvent) => {
-      const popup = containerRef.current;
-      if (popup && !popup.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    const handleBlur = () => onClose();
-    window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("blur", handleBlur);
-    document.addEventListener("mousedown", handleMouseDown, true);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("blur", handleBlur);
-      document.removeEventListener("mousedown", handleMouseDown, true);
-    };
-  }, [onClose, containerRef, flat, selectedIndex, onAdd, pinned]);
-
-  // Fetch icons in parallel and apply them as one batch, one at a time looked like the list
-  // shifting. Boxes are fixed size and images fade in.
-  useEffect(() => {
-    let active = true;
-    const targets = flat.slice(0, 25).filter((a) => !listIcons[a.path]);
-    if (targets.length === 0) return;
-    Promise.all(
-      targets.map(async (app) => {
-        try {
-          const icon = await invoke<string | null>("get_app_icon", { path: app.path });
-          return [app.path, icon] as const;
-        } catch (err) {
-          console.error(err);
-          return [app.path, null] as const;
-        }
-      })
-    ).then((pairs) => {
-      if (!active) return;
-      const batch: Record<string, string> = {};
-      for (const [path, icon] of pairs) if (icon) batch[path] = icon;
-      if (Object.keys(batch).length > 0) setListIcons((prev) => ({ ...prev, ...batch }));
-    });
-    return () => {
-      active = false;
-    };
-  }, [flat, listIcons]);
-
-  return (
-    <div className="add-popup-anchor" style={{ zoom: scale, bottom }}>
-      <motion.div
-        ref={containerRef}
-        className="add-app-popup"
-        style={{ transformOrigin: "bottom center" }}
-        initial={{ opacity: 0, scaleY: 0 }}
-        animate={{ opacity: 1, scaleY: 1 }}
-        exit={{ opacity: 0, scaleY: 0, transition: { duration: 0.16, ease: "easeIn" } }}
-        transition={{
-          opacity: { duration: 0.15 },
-          scaleY: { type: "spring", stiffness: 300, damping: 28, mass: 0.9 }
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="popup-search-row">
-          <svg
-            className="popup-search-icon"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input
-            ref={inputRef}
-            type="text"
-            className="popup-search-input"
-            placeholder={t("dockmenu.searchApps")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <div className="popup-apps-scroll" ref={listRef}>
-          {loading ? (
-            <div aria-hidden>
-              {Array.from({ length: 8 }, (_, i) => (
-                <div className="popup-app-row popup-skeleton-row" key={i}>
-                  <div className="popup-app-icon popup-skeleton-box" />
-                  <div className="popup-skeleton-line" />
-                </div>
-              ))}
-            </div>
-          ) : flat.length > 0 ? (
-            sections.map((sec) => (
-              <div key={sec.title ?? "all"}>
-                {sec.title && <div className="popup-section-label">{sec.title}</div>}
-                {sec.items.map((app) => {
-                  const gi = flatIndex.get(app) ?? 0;
-                  const icon = listIcons[app.path];
-                  const alreadyPinned = pinned.some((p) => isSameApp(p, app));
-                  return (
-                    <div
-                      key={`${app.path}::${app.name}`}
-                      data-idx={gi}
-                      className={`popup-app-row${gi === selectedIndex ? " selected" : ""}${alreadyPinned ? " is-pinned" : ""}`}
-                      onClick={() => (alreadyPinned ? onClose() : onAdd(app))}
-                      onMouseEnter={() => setSelectedIndex(gi)}
-                    >
-                      <div className="popup-app-icon">
-                        {icon ? (
-                          <img
-                            key={icon}
-                            src={icon}
-                            alt=""
-                            draggable={false}
-                            style={{ opacity: 0 }}
-                            onLoad={(e) => {
-                              e.currentTarget.style.opacity = "1";
-                            }}
-                          />
-                        ) : (
-                          <span className="popup-app-initial">{app.name[0]}</span>
-                        )}
-                      </div>
-                      <span className="popup-app-name">{app.name}</span>
-                      <span className="popup-app-pin">{alreadyPinned ? "✓" : "+"}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            ))
-          ) : (
-            <div className="popup-empty">
-              {debouncedSearch.trim()
-                ? t("dockmenu.noResults")
-                : t("dockmenu.emptyHint")}
-            </div>
-          )}
-        </div>
-      </motion.div>
-    </div>
-  );
-}
 
 export default Dock;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ChangeEvent, CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Monitor, Eye, EyeOff, BellDot, Square, Search, Shuffle, MonitorCheck, CalendarDays, Maximize2, Keyboard, Sparkles, RotateCcw, LayoutGrid, Trash2, HardDrive, ChevronUp, TextSearch } from "lucide-react";
+import { Monitor, Eye, EyeOff, BellDot, Square, Search, Shuffle, MonitorCheck, CalendarDays, Maximize2, Keyboard, Sparkles, RotateCcw, LayoutGrid, Trash2, HardDrive, ChevronUp, TextSearch, Timer } from "lucide-react";
 import { SettingRow } from "./SettingRow";
 import { SettingSection } from "./SettingSection";
 import { Dropdown } from "./Dropdown";
@@ -75,6 +75,8 @@ interface DockTabProps {
   toggleDockIconOnly: () => void;
   dockAdaptive: boolean;
   toggleDockAdaptive: () => void;
+  autoPopupInterval: number;
+  setAutoPopupIntervalValue: (seconds: number) => void;
   startIcon: string;
   handleStartIconChange: (icon: string) => void;
   dockWinNumberEnabled: boolean;
@@ -125,6 +127,8 @@ export function DockTab({
   toggleDockIconOnly,
   dockAdaptive,
   toggleDockAdaptive,
+  autoPopupInterval,
+  setAutoPopupIntervalValue,
   startIcon,
   handleStartIconChange,
   dockWinNumberEnabled,
@@ -192,6 +196,21 @@ export function DockTab({
             )}
 
             {dockMode !== "fixed" && <HideDelay />}
+
+            {dockMode !== "fixed" && (
+              <SettingRow icon={Timer} label={t("dock.autoPopup")} desc={t("dock.autoPopup.desc")}>
+                <Dropdown
+                  value={String(autoPopupInterval)}
+                  onChange={(v) => setAutoPopupIntervalValue(Number(v))}
+                  options={[
+                    { value: "0", label: t("common.off") },
+                    { value: "5", label: `5 ${t("common.seconds")}` },
+                    { value: "10", label: `10 ${t("common.seconds")}` },
+                    { value: "15", label: `15 ${t("common.seconds")}` },
+                  ]}
+                />
+              </SettingRow>
+            )}
 
             <SettingRow icon={MonitorCheck} label={t("common.showOn")} desc={t("dock.showOn.desc")}>
               <Dropdown

@@ -788,6 +788,47 @@ fn launch_path(path: &str, args: Option<&str>) {
 }
 
 #[tauri::command]
+pub async fn open_file_location(path: String) {
+    tauri::async_runtime::spawn_blocking(move || unsafe {
+        use windows::Win32::UI::Shell::ShellExecuteW;
+        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let wide_open: Vec<u16> = "open".encode_utf16().chain(std::iter::once(0)).collect();
+        let arg = format!("/select,\"{}\"", path.replace('/', "\\"));
+        let wide_exe: Vec<u16> = "explorer.exe".encode_utf16().chain(std::iter::once(0)).collect();
+        let wide_arg: Vec<u16> = arg.encode_utf16().chain(std::iter::once(0)).collect();
+        ShellExecuteW(
+            None,
+            windows::core::PCWSTR(wide_open.as_ptr()),
+            windows::core::PCWSTR(wide_exe.as_ptr()),
+            windows::core::PCWSTR(wide_arg.as_ptr()),
+            windows::core::PCWSTR::null(),
+            SW_SHOWNORMAL,
+        );
+    }).await.ok();
+}
+
+#[tauri::command]
+pub async fn run_as_admin(path: String, args: Option<String>) {
+    tauri::async_runtime::spawn_blocking(move || unsafe {
+        use windows::Win32::UI::Shell::ShellExecuteW;
+        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let wide_runas: Vec<u16> = "runas".encode_utf16().chain(std::iter::once(0)).collect();
+        let wide_path: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
+        let wide_args: Option<Vec<u16>> = args
+            .filter(|a| !a.trim().is_empty())
+            .map(|a| a.encode_utf16().chain(std::iter::once(0)).collect());
+        ShellExecuteW(
+            None,
+            windows::core::PCWSTR(wide_runas.as_ptr()),
+            windows::core::PCWSTR(wide_path.as_ptr()),
+            wide_args.as_ref().map_or(windows::core::PCWSTR::null(), |a| windows::core::PCWSTR(a.as_ptr())),
+            windows::core::PCWSTR::null(),
+            SW_SHOWNORMAL,
+        );
+    }).await.ok();
+}
+
+#[tauri::command]
 pub async fn get_active_windows() -> Vec<AppInfo> {
     tauri::async_runtime::spawn_blocking(move || {
         use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
@@ -1818,7 +1859,10 @@ pub async fn load_pinned_apps(app: AppHandle) -> Vec<AppInfo> {
     let path = cfg_dir.join("pinned_apps.json");
     let synced_marker = cfg_dir.join("taskbar_pins_synced");
 
-    if !synced_marker.exists() {
+    let needs_import = !synced_marker.exists() || !path.exists() ||
+        std::fs::read_to_string(&path).map(|c| c.trim() == "[]" || c.trim().is_empty()).unwrap_or(true);
+
+    if needs_import {
         let imported = tauri::async_runtime::spawn_blocking(import_taskbar_pins).await.ok().flatten();
         if let Some(imported) = imported {
             if !imported.is_empty() {
@@ -1830,7 +1874,9 @@ pub async fn load_pinned_apps(app: AppHandle) -> Vec<AppInfo> {
     }
 
     if let Ok(content) = std::fs::read_to_string(&path) {
-        if let Ok(apps) = serde_json::from_str(&content) { return apps; }
+        if let Ok(apps) = serde_json::from_str::<Vec<AppInfo>>(&content) {
+            if !apps.is_empty() { return apps; }
+        }
     }
 
     vec![
@@ -1839,6 +1885,24 @@ pub async fn load_pinned_apps(app: AppHandle) -> Vec<AppInfo> {
         AppInfo { name: "Notepad".into(), path: "notepad.exe".into(), icon: None, is_running: false, hwnd: None, executable: Some("notepad.exe".into()), all_hwnds: None, args: None },
         AppInfo { name: "Settings".into(), path: "kairo-settings".into(), icon: None, is_running: false, hwnd: None, executable: None, all_hwnds: None, args: None },
     ]
+}
+
+#[tauri::command]
+pub async fn resync_taskbar_pins(app: AppHandle) -> Result<Vec<AppInfo>, String> {
+    let cfg_dir = app.path().app_config_dir().unwrap_or_default();
+    let synced_marker = cfg_dir.join("taskbar_pins_synced");
+    let _ = std::fs::remove_file(&synced_marker);
+
+    let imported = tauri::async_runtime::spawn_blocking(import_taskbar_pins)
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "Failed to read taskbar pins".to_string())?;
+
+    if !imported.is_empty() {
+        let _ = save_pinned_apps(app.clone(), imported.clone());
+        let _ = std::fs::write(&synced_marker, b"1");
+    }
+    Ok(imported)
 }
 
 fn import_taskbar_pins() -> Option<Vec<AppInfo>> {
