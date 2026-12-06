@@ -2896,16 +2896,23 @@ class NotchErrorBoundary extends React.Component<
   { children: React.ReactNode },
   { hasError: boolean }
 > {
+  private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
   state = { hasError: false };
   static getDerivedStateFromError() { return { hasError: true }; }
   componentDidCatch(error: Error) {
     console.error("Notch render error:", error);
+    if (!this.recoveryTimer) {
+      this.recoveryTimer = setTimeout(() => {
+        this.recoveryTimer = null;
+        this.setState({ hasError: false });
+      }, 800);
+    }
+  }
+  componentWillUnmount() {
+    if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
   }
   render() {
-    if (this.state.hasError) {
-      setTimeout(() => this.setState({ hasError: false }), 800);
-      return null;
-    }
+    if (this.state.hasError) return null;
     return this.props.children;
   }
 }

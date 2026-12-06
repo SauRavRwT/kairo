@@ -1859,7 +1859,8 @@ pub async fn load_pinned_apps(app: AppHandle) -> Vec<AppInfo> {
     let path = cfg_dir.join("pinned_apps.json");
     let synced_marker = cfg_dir.join("taskbar_pins_synced");
 
-    let needs_import = !synced_marker.exists() || !path.exists() ||
+    let marker_version = std::fs::read_to_string(&synced_marker).unwrap_or_default();
+    let needs_import = !synced_marker.exists() || marker_version.trim() != "2" || !path.exists() ||
         std::fs::read_to_string(&path).map(|c| c.trim() == "[]" || c.trim().is_empty()).unwrap_or(true);
 
     if needs_import {
@@ -1867,7 +1868,7 @@ pub async fn load_pinned_apps(app: AppHandle) -> Vec<AppInfo> {
         if let Some(imported) = imported {
             if !imported.is_empty() {
                 let _ = save_pinned_apps(app.clone(), imported.clone());
-                let _ = std::fs::write(&synced_marker, b"1");
+                let _ = std::fs::write(&synced_marker, b"2");
                 return imported;
             }
         }
@@ -1900,7 +1901,7 @@ pub async fn resync_taskbar_pins(app: AppHandle) -> Result<Vec<AppInfo>, String>
 
     if !imported.is_empty() {
         let _ = save_pinned_apps(app.clone(), imported.clone());
-        let _ = std::fs::write(&synced_marker, b"1");
+        let _ = std::fs::write(&synced_marker, b"2");
     }
     Ok(imported)
 }

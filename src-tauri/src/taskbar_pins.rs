@@ -96,27 +96,61 @@ fn is_explorer_pin(lnk: &Path) -> bool {
     std::fs::read(lnk).ok().is_some_and(|b| find_bytes(&b, &needle).is_some())
 }
 
+fn extract_uwp_ids_from_blob(blob: &[u8]) -> Vec<(usize, String)> {
+    let mut results = Vec::new();
+    let mut i = 0;
+    while i < blob.len().saturating_sub(4) {
+        if blob[i + 1] == 0 && blob[i] >= b'A' && blob[i] <= b'z' {
+            let start = i;
+            let mut s = Vec::new();
+            let mut j = i;
+            while j + 1 < blob.len() && blob[j + 1] == 0 && blob[j] >= 0x20 && blob[j] < 0x7F {
+                s.push(blob[j]);
+                j += 2;
+            }
+            let text = String::from_utf8_lossy(&s).to_string();
+            if text.contains('!') && text.contains('_') && !text.ends_with(".lnk") && !text.ends_with(".exe") {
+                results.push((start, text));
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    results.dedup_by(|a, b| a.1 == b.1);
+    results
+}
+
+fn uwp_display_name(aumid: &str) -> String {
+    let family = aumid.split('!').next().unwrap_or(aumid);
+    let name_part = family.split('_').next().unwrap_or(family);
+    let short = name_part.rsplit('.').next().unwrap_or(name_part);
+    let mut result = String::new();
+    for (i, ch) in short.chars().enumerate() {
+        if ch.is_uppercase() && i > 0 {
+            result.push(' ');
+        }
+        result.push(ch);
+    }
+    result
+}
+
 pub fn read_pins() -> Option<Vec<AppInfo>> {
-    let mut files = lnk_files();
-    if files.is_empty() { return None; }
-
+    let files = lnk_files();
     let blob = taskband_favorites().unwrap_or_default();
-    let mut keyed: Vec<(usize, std::time::SystemTime, PathBuf)> = files
-        .drain(..)
-        .map(|p| {
-            let file_name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-            let utf16: Vec<u8> = file_name.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
-            let pos = find_bytes(&blob, &utf16).unwrap_or(usize::MAX);
-            let created = std::fs::metadata(&p).and_then(|m| m.created()).unwrap_or(std::time::UNIX_EPOCH);
-            (pos, created, p)
-        })
-        .collect();
-    keyed.sort_by_key(|(pos, created, _)| (*pos, *created));
 
-    let mut apps = Vec::new();
-    for (_, _, lnk) in keyed {
-        let name = lnk.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        let lnk_str = lnk.to_string_lossy().to_string();
+    if files.is_empty() && blob.is_empty() { return None; }
+
+    let mut all_items: Vec<(usize, AppInfo)> = Vec::new();
+    let mut seen_lnk_names: std::collections::HashSet<String> = std::collections::HashSet::new();
+
+    for p in &files {
+        let file_name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let utf16: Vec<u8> = file_name.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+        let pos = find_bytes(&blob, &utf16).unwrap_or(usize::MAX);
+
+        let name = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let lnk_str = p.to_string_lossy().to_string();
 
         let (path, executable, args) = if let Some((target, args)) = resolve_shortcut(&lnk_str) {
             let relaunched = effective_target(&target, &args) != target;
@@ -124,18 +158,30 @@ pub fn read_pins() -> Option<Vec<AppInfo>> {
             let exe = Path::new(&target).file_name().map(|s| s.to_string_lossy().to_string());
             let args = (!relaunched && !args.trim().is_empty()).then_some(args);
             (target, exe, args)
-        } else if is_explorer_pin(&lnk) {
+        } else if is_explorer_pin(p) {
             let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".to_string());
             (format!(r"{}\explorer.exe", windir), Some("explorer.exe".to_string()), None)
-        } else if let Some(item) = unsafe { store_item_path(&lnk) } {
+        } else if let Some(item) = unsafe { store_item_path(p) } {
             (item, None, None)
         } else {
             continue;
         };
 
-        apps.push(AppInfo { name, path, icon: None, is_running: false, hwnd: None, executable, all_hwnds: None, args });
+        seen_lnk_names.insert(file_name.to_lowercase());
+        all_items.push((pos, AppInfo { name, path, icon: None, is_running: false, hwnd: None, executable, all_hwnds: None, args }));
     }
-    Some(apps)
+
+    for (pos, aumid) in extract_uwp_ids_from_blob(&blob) {
+        let already_covered = all_items.iter().any(|(_, a)| a.path.contains(&aumid));
+        if already_covered { continue; }
+        let name = uwp_display_name(&aumid);
+        let path = format!("shell:AppsFolder\\{}", aumid);
+        all_items.push((pos, AppInfo { name, path, icon: None, is_running: false, hwnd: None, executable: None, all_hwnds: None, args: None }));
+    }
+
+    all_items.sort_by_key(|(pos, _)| *pos);
+    let apps: Vec<AppInfo> = all_items.into_iter().map(|(_, a)| a).collect();
+    if apps.is_empty() { None } else { Some(apps) }
 }
 
 fn pin_shortcuts() -> &'static Vec<(String, PathBuf)> {
