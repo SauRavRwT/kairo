@@ -46,6 +46,7 @@ import {
   Gauge,
 } from "lucide-react";
 import { setVisibleInterval } from "./hooks/visibleInterval";
+import { useWheelSteps } from "./hooks/useWheelSteps";
 
 // One critically damped spring for the notch's width, height and corners, so the shape settles
 // together without overshooting or wobbling.
@@ -1082,10 +1083,9 @@ function App() {
 
   // Window height is now kept constant to prevent rendering layout lag and sharp corners
 
-  const wheelAccumRef = useRef(0);
-  const wheelIdleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const WHEEL_STEP_THRESHOLD = 60;
-  const WHEEL_IDLE_RESET_MS = 180;
+  const getPanelWheelSteps = useWheelSteps(100, 250);
+  const getVolumeWheelSteps = useWheelSteps();
+  const getBrightnessWheelSteps = useWheelSteps();
 
   // Music shifts position based on playing state:
   // Playing: command-center → music → status → calendar (active, near command-center)
@@ -1115,15 +1115,8 @@ function App() {
 
     // Use absolute values to detect horizontal swipe gestures on trackpad
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    if (Math.abs(delta) < 2) return; // Ignore near-zero noise
-
-    wheelAccumRef.current += delta;
-    if (wheelIdleTimeoutRef.current) clearTimeout(wheelIdleTimeoutRef.current);
-    wheelIdleTimeoutRef.current = setTimeout(() => { wheelAccumRef.current = 0; }, WHEEL_IDLE_RESET_MS);
-
-    if (Math.abs(wheelAccumRef.current) < WHEEL_STEP_THRESHOLD) return;
-    const direction = wheelAccumRef.current > 0 ? 1 : -1;
-    wheelAccumRef.current = 0;
+    const direction = getPanelWheelSteps(delta, e.deltaMode);
+    if (direction === 0) return;
 
     const availableModes = availableNotchModes();
 
@@ -1773,14 +1766,18 @@ function App() {
   const handleVolumeWheel = (e: React.WheelEvent) => {
     if (!settingsScrollVolume) return;
     e.stopPropagation();
-    const change = e.deltaY < 0 ? 0.02 : -0.02;
+    const steps = getVolumeWheelSteps(e.deltaY, e.deltaMode);
+    if (steps === 0) return;
+    const change = -steps * 0.02;
     handleVolumeChange(Math.min(1, Math.max(0, Math.round((displayVolume + change) * 100) / 100)));
   };
 
   const handleBrightnessWheel = (e: React.WheelEvent) => {
     if (!settingsScrollVolume) return;
     e.stopPropagation();
-    handleBrightnessChange(Math.min(100, Math.max(0, Math.round(currentBrightness + (e.deltaY < 0 ? 2 : -2)))));
+    const steps = getBrightnessWheelSteps(e.deltaY, e.deltaMode);
+    if (steps === 0) return;
+    handleBrightnessChange(Math.min(100, Math.max(0, Math.round(currentBrightness - steps * 2))));
   };
 
   const tip = (text: string | undefined) =>

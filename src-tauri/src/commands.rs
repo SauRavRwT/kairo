@@ -3376,7 +3376,7 @@ pub fn open_battery_saver_settings() {
     }
 }
 
-// --- System metrics for status widgets ---
+// System metrics for status widgets
 
 #[derive(serde::Serialize)]
 pub struct SystemMetrics {

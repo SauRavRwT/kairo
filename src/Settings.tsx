@@ -18,6 +18,7 @@ import {
 } from "./settings/index";
 import type { SettingsTab } from "./settings/index";
 import { initTheme } from "./theme";
+import "./motion.css";
 import { useT } from "./i18n";
 import "./Settings.css";
 

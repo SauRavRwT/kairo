@@ -18,11 +18,12 @@ body {
   position: relative;
   pointer-events: auto;
   /* Handled by backend ignore_cursor_events */
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
 }
 
 /* Dock Bar */
-
 
 /* Tooltip */
 .tooltip {
@@ -35,14 +36,18 @@ body {
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 12px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
   pointer-events: none;
   opacity: 0;
   transition: all 0.2s ease;
   white-space: nowrap;
 }
 
-.dock-container:not(.dragging) .dock-icon-wrapper:hover .tooltip:not(.tooltip-hidden) {
+.dock-container:not(.dragging)
+  .dock-icon-wrapper:hover
+  .tooltip:not(.tooltip-hidden) {
   opacity: 1;
   transform: translate(-50%, 0) scale(1);
 }
@@ -74,13 +79,17 @@ body {
   border-radius: 6px;
   font-size: 11px;
   font-weight: 500;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
   z-index: 1000;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
 }
 
 [data-tooltip]:hover::after {
@@ -105,7 +114,9 @@ body {
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
   pointer-events: auto;
   z-index: 100;
   min-width: 160px;
@@ -113,7 +124,7 @@ body {
 }
 
 .preview-tooltip::after {
-  content: '';
+  content: "";
   position: absolute;
   top: 100%;
   left: 0;
@@ -235,7 +246,10 @@ body {
   margin: 0;
   cursor: pointer;
   opacity: 0;
-  transition: background 0.15s ease, opacity 0.15s ease, color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    opacity 0.15s ease,
+    color 0.15s ease;
   z-index: 10;
   outline: none;
 }
@@ -325,8 +339,6 @@ body {
   opacity: 0;
   pointer-events: none;
 }
-
-
 
 .preview-fallback {
   display: flex;
@@ -447,15 +459,27 @@ body {
 
 .dock::before {
   left: -13px;
-  -webkit-mask-image: radial-gradient(circle at 0% 0%, transparent 12.5px, black 13px);
+  -webkit-mask-image: radial-gradient(
+    circle at 0% 0%,
+    transparent 12.5px,
+    black 13px
+  );
   mask-image: radial-gradient(circle at 0% 0%, transparent 12.5px, black 13px);
   background: var(--kairo-bg, rgba(0, 0, 0, 0.8));
 }
 
 .dock::after {
   right: -13px;
-  -webkit-mask-image: radial-gradient(circle at 100% 0%, transparent 12.5px, black 13px);
-  mask-image: radial-gradient(circle at 100% 0%, transparent 12.5px, black 13px);
+  -webkit-mask-image: radial-gradient(
+    circle at 100% 0%,
+    transparent 12.5px,
+    black 13px
+  );
+  mask-image: radial-gradient(
+    circle at 100% 0%,
+    transparent 12.5px,
+    black 13px
+  );
   background: var(--kairo-bg, rgba(0, 0, 0, 0.8));
 }
 
@@ -476,7 +500,11 @@ body {
   justify-content: center;
   align-items: center;
   border-radius: 12px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.05) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.05) 100%
+  );
   color: var(--kairo-text, white);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   transition: opacity 0.2s ease;
@@ -597,7 +625,9 @@ body {
   box-sizing: border-box;
   border-radius: 999px;
   background: #ff453a;
-  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
+  box-shadow:
+    0 0 0 1.5px rgba(0, 0, 0, 0.35),
+    0 1px 3px rgba(0, 0, 0, 0.3);
   pointer-events: none;
   animation: attention-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -618,7 +648,9 @@ body {
 }
 
 .light-mode .attention-badge {
-  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85), 0 1px 3px rgba(0, 0, 0, 0.2);
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.85),
+    0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
 @keyframes attention-pop {
@@ -903,7 +935,8 @@ body {
   background: rgba(255, 255, 255, 0.13);
   background: color-mix(in srgb, var(--kairo-accent, #007aff) 28%, transparent);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kairo-accent, #007aff) 55%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--kairo-accent, #007aff) 55%, transparent);
 }
 
 .popup-app-row.selected .popup-app-pin {
@@ -991,7 +1024,11 @@ body {
 
 /* Light mode overrides for Dock */
 .light-mode .dock-icon {
-  background: linear-gradient(135deg, rgba(0, 0, 0, 0.04) 0%, rgba(0, 0, 0, 0.01) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(0, 0, 0, 0.04) 0%,
+    rgba(0, 0, 0, 0.01) 100%
+  );
   border-color: rgba(0, 0, 0, 0.08);
 }
 

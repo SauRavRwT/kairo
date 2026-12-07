@@ -38,7 +38,7 @@ pub const HTTP_PORT: u16 = 5000;
 pub const HTTPS_PORT: u16 = 5001;
 pub const WSS_PORT: u16 = 5002;
 
-// === Public types ======================================================
+// Public types
 
 #[derive(serde::Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -53,7 +53,7 @@ pub struct PhoneStatus {
     pub pin: String,
 }
 
-// === Internal state ====================================================
+// Internal state
 
 struct Inner {
     pin: String,
@@ -65,7 +65,7 @@ struct Inner {
 type State = Arc<Mutex<Inner>>;
 static PHONE: OnceLock<State> = OnceLock::new();
 
-// === Public API ========================================================
+// Public API
 
 /// Returns the PC's LAN IP via a probe UDP "connect" (no actual packet sent).
 pub fn get_local_ip() -> String {
@@ -162,8 +162,7 @@ pub fn phone_disconnect() {
     }
 }
 
-// === WebSocket server ==================================================
-
+// WebSocket server
 async fn run_ws(state: State) {
     let Ok(listener) = TcpListener::bind(("0.0.0.0", WS_PORT)).await else {
         eprintln!("[phone] WS bind failed on port {WS_PORT}");
@@ -269,7 +268,7 @@ fn dispatch_cmd(cmd: &Value, kind: &str, app_handle: &AppHandle) -> Vec<String> 
     let mut replies: Vec<String> = Vec::new();
 
     match kind {
-        // --- Mouse ---
+        // Mouse
         "mouseMove" => {
             let dx = cmd["dx"].as_f64().unwrap_or(0.0).round() as i32;
             let dy = cmd["dy"].as_f64().unwrap_or(0.0).round() as i32;
@@ -286,7 +285,7 @@ fn dispatch_cmd(cmd: &Value, kind: &str, app_handle: &AppHandle) -> Vec<String> 
             input_mouse_scroll(delta);
         }
 
-        // --- Keyboard ---
+        // Keyboard
         "keyText" => {
             if let Some(text) = cmd["text"].as_str() {
                 input_text(text);
@@ -298,7 +297,7 @@ fn dispatch_cmd(cmd: &Value, kind: &str, app_handle: &AppHandle) -> Vec<String> 
             }
         }
 
-        // --- Media & volume ---
+        // Media & volume
         "media" => {
             if let Some(action) = cmd["action"].as_str() {
                 input_media(action);
@@ -312,7 +311,7 @@ fn dispatch_cmd(cmd: &Value, kind: &str, app_handle: &AppHandle) -> Vec<String> 
             }
         }
 
-        // --- Apps ---
+        // Apps
         "getApps" => {
             let apps = list_apps();
             replies.push(json!({"type":"apps","data":apps}).to_string());
@@ -323,14 +322,14 @@ fn dispatch_cmd(cmd: &Value, kind: &str, app_handle: &AppHandle) -> Vec<String> 
             }
         }
 
-        // --- Notifications (phone → PC) ---
+        // Notifications (phone → PC)
         "notification" => {
             let title = cmd["title"].as_str().unwrap_or("Phone");
             let body  = cmd["body"].as_str().unwrap_or("");
             let _ = app_handle.emit("phone-notification", json!({"title": title, "body": body}));
         }
 
-        // --- Ping ---
+        // Ping
         "ping" => {
             replies.push(json!({"type":"pong"}).to_string());
         }
@@ -341,7 +340,7 @@ fn dispatch_cmd(cmd: &Value, kind: &str, app_handle: &AppHandle) -> Vec<String> 
     replies
 }
 
-// === HTTP server =======================================================
+// HTTP server
 
 const PHONE_UI: &str = include_str!("phone_ui.html");
 
@@ -501,7 +500,7 @@ async fn handle_http<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(mu
     }
 }
 
-// --- HTTP helpers ---
+// HTTP helpers
 
 async fn http_html<S: tokio::io::AsyncWrite + Unpin>(stream: &mut S, html: &str) {
     use tokio::io::AsyncWriteExt;
@@ -550,8 +549,7 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-// === Input simulation ==================================================
-
+// === Input simulation
 fn input_mouse_move(dx: i32, dy: i32) {
     if dx == 0 && dy == 0 { return; }
     unsafe {
@@ -660,7 +658,7 @@ fn input_media(action: &str) {
     }
 }
 
-// === App listing + launching ===========================================
+// App listing + launching 
 
 fn list_apps() -> Vec<Value> {
     INSTALLED_APPS_CACHE
@@ -696,7 +694,7 @@ fn shell_open(path: &str) {
     }
 }
 
-// === File listing ======================================================
+// === File listing
 
 fn list_files(dir: &str) -> Vec<Value> {
     std::fs::read_dir(dir)

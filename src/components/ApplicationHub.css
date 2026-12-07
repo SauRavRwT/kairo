@@ -250,7 +250,8 @@
 .hub-app--grid.selected {
   background: rgba(255, 255, 255, 0.13);
   background: color-mix(in srgb, var(--kairo-accent, #007aff) 25%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kairo-accent, #007aff) 50%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--kairo-accent, #007aff) 50%, transparent);
 }
 
 .hub-app-icon--grid {
@@ -305,7 +306,8 @@
 .hub-app--list.selected {
   background: rgba(255, 255, 255, 0.13);
   background: color-mix(in srgb, var(--kairo-accent, #007aff) 25%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kairo-accent, #007aff) 50%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--kairo-accent, #007aff) 50%, transparent);
 }
 
 .hub-app-icon--list {

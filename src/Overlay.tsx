@@ -1,6 +1,7 @@
 import { StrictMode, useState, useEffect, useRef, useCallback, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { motion, AnimatePresence } from "framer-motion";
+import { MotionPreferences } from "./components/MotionPreferences";
 import { listen, emit } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { useSettingsSync } from "./hooks/useSettingsSync";
@@ -11,10 +12,12 @@ import { Check, ChevronRight } from "lucide-react";
 import { AudioOutputIcon, MixerIcon, SpeakerIcon } from "./icons";
 import { useT } from "./i18n";
 import "./Overlay.css";
+import "./motion.css";
 import "./surfaces.css";
 import { SurfaceShape } from "./components/SurfaceShape";
 import { initTheme } from "./theme";
 import { setVisibleInterval } from "./hooks/visibleInterval";
+import { useWheelSteps } from "./hooks/useWheelSteps";
 
 // ─── App Volume Mixer ───────────────────────────────────────────────────────
 
@@ -47,6 +50,7 @@ function MixerTile({
   const [icon, setIcon] = useState<string | null>(null);
   const [showPercentage, setShowPercentage] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
+  const getVolumeWheelSteps = useWheelSteps();
   const percentageTimeoutRef = useRef<any>(null);
   const lastPercentageRef = useRef<number | null>(null);
 
@@ -112,7 +116,9 @@ function MixerTile({
         onWheel={(e) => {
           if (localStorage.getItem("kairo-notch-scroll-volume") !== "true") return;
           e.stopPropagation();
-          const change = e.deltaY < 0 ? 0.02 : -0.02;
+          const steps = getVolumeWheelSteps(e.deltaY, e.deltaMode);
+          if (steps === 0) return;
+          const change = -steps * 0.02;
           const newVol = Math.max(0, Math.min(1, Math.round((session.volume + change) * 100) / 100));
           onVolumeChange(session.pid, newVol);
         }}
@@ -188,6 +194,7 @@ function VolumeNotch({
   const t = useT();
   const dir = side === "right" ? -1 : 1;
   const percentage = Math.round(volume * 100);
+  const getVolumeWheelSteps = useWheelSteps();
   const barRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef<number | null>(null);
@@ -459,7 +466,9 @@ function VolumeNotch({
           className="volume-notch-content-group"
           onWheel={(e) => {
             if (localStorage.getItem("kairo-notch-scroll-volume") !== "true") return;
-            onVolumeChange(Math.min(1, Math.max(0, Math.round((volume + (e.deltaY < 0 ? 0.02 : -0.02)) * 100) / 100)));
+            const steps = getVolumeWheelSteps(e.deltaY, e.deltaMode);
+            if (steps === 0) return;
+            onVolumeChange(Math.min(1, Math.max(0, Math.round((volume - steps * 0.02) * 100) / 100)));
           }}
           initial={{ opacity: 0, x: -10 * dir }}
           animate={{ opacity: 1, x: 0 }}
@@ -627,6 +636,7 @@ function BrightnessNotch({
   onBrightnessChange: (val: number) => void;
   side: Side;
 }) {
+  const getBrightnessWheelSteps = useWheelSteps();
   const barRef = useRef<HTMLDivElement>(null);
 
   const handleBarInteraction = (e: React.MouseEvent | React.TouchEvent) => {
@@ -670,7 +680,9 @@ function BrightnessNotch({
           className="brightness-notch-content-group"
           onWheel={(e) => {
             if (localStorage.getItem("kairo-notch-scroll-volume") !== "true") return;
-            onBrightnessChange(Math.min(100, Math.max(0, Math.round(brightness + (e.deltaY < 0 ? 2 : -2)))));
+            const steps = getBrightnessWheelSteps(e.deltaY, e.deltaMode);
+            if (steps === 0) return;
+            onBrightnessChange(Math.min(100, Math.max(0, Math.round(brightness - steps * 2))));
           }}
           initial={{ opacity: 0, x: side === "right" ? 10 : -10 }}
           animate={{ opacity: 1, x: 0 }}
@@ -700,7 +712,6 @@ function OverlayApp() {
   useEffect(() => {
     return initTheme();
   }, []);
-
   type Mode = 'idle' | 'volume' | 'brightness' | 'splash';
   const [mode, setMode] = useState<Mode>('idle');
 
@@ -1044,6 +1055,8 @@ function OverlayApp() {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <OverlayApp />
+    <MotionPreferences>
+      <OverlayApp />
+    </MotionPreferences>
   </StrictMode>
 );

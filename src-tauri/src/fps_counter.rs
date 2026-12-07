@@ -96,7 +96,7 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-// ---- Commands -------------------------------------------------------------------------------
+// Commands 
 
 #[tauri::command]
 pub async fn get_fps_stats(app: AppHandle) -> FpsStats {
@@ -125,7 +125,7 @@ pub fn shutdown() {
     }
 }
 
-// ---- Access ---------------------------------------------------------------------------------
+// Access
 
 fn token_has(sid: PCWSTR) -> bool {
     unsafe {
@@ -281,7 +281,7 @@ fn grant(user_sid: &str) -> i32 {
     }
 }
 
-// ---- ETW session ----------------------------------------------------------------------------
+// ETW session
 
 /// EVENT_TRACE_PROPERTIES followed by room for the session name, 8-byte aligned.
 struct Properties(Vec<u64>);
@@ -462,7 +462,7 @@ fn record_frame(pid: u32, source: u8, time: i64) {
     }
 }
 
-// ---- Stats ----------------------------------------------------------------------------------
+// Stats
 
 /// `times` are present timestamps in 100 ns ticks, oldest first. FPS and frame time cover the
 /// last second of frames; the 1% low is the average rate of the slowest 1% of frames in the

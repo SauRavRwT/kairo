@@ -15,19 +15,18 @@
 
 </div>
 
-
 ## Features
 
-| What you get | How |
-| --- | --- |
-| **A notch that does things** | Music, a Control Center you arrange yourself, status, a calendar and a file shelf in one spring-animated island. |
-| **A dock that replaces your taskbar** | Mirrors your real taskbar, same pinned apps and order, with real icons and names, and a dot on apps that want your attention. Round or rounded-square icons. |
-| **Performance at a glance** | CPU, GPU usage and temperature, RAM in percent or GB, disk, network, and the frame rate, frame time and 1% low of the game in front. |
-| **Quick settings** | Wi-Fi and Bluetooth with the connected network and device named on their tiles, airplane mode, microphone mute, mobile hotspot, Do Not Disturb, volume and brightness. |
-| **Native where it counts** | The tray opens the real Windows flyout, and Quit ends an app like Task Manager's End task. |
-| **Out of your way** | Fixed, Smart or Peek modes, and both stay hidden over fullscreen games. |
-| **Made for your setup** | Every monitor, one monitor, or a specific one. Solid, frosted, liquid, fluid or Material You styles with your own accent color. Six languages. Every option lives in a plain `settings.json`. |
-| **Light on the system** | Audio capture, cursor tracking and thumbnail work pause themselves when nothing needs them. |
+| What you get                          | How                                                                                                                                                                                           |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A notch that does things**          | Music, a Control Center you arrange yourself, status, a calendar and a file shelf in one spring-animated island.                                                                              |
+| **A dock that replaces your taskbar** | Mirrors your real taskbar, same pinned apps and order, with real icons and names, and a dot on apps that want your attention. Round or rounded-square icons.                                  |
+| **Performance at a glance**           | CPU, GPU usage and temperature, RAM in percent or GB, disk, network, and the frame rate, frame time and 1% low of the game in front.                                                          |
+| **Quick settings**                    | Wi-Fi and Bluetooth with the connected network and device named on their tiles, airplane mode, microphone mute, mobile hotspot, Do Not Disturb, volume and brightness.                        |
+| **Native where it counts**            | The tray opens the real Windows flyout, and Quit ends an app like Task Manager's End task.                                                                                                    |
+| **Out of your way**                   | Fixed, Smart or Peek modes, and both stay hidden over fullscreen games.                                                                                                                       |
+| **Made for your setup**               | Every monitor, one monitor, or a specific one. Solid, frosted, liquid, fluid or Material You styles with your own accent color. Six languages. Every option lives in a plain `settings.json`. |
+| **Light on the system**               | Audio capture, cursor tracking and thumbnail work pause themselves when nothing needs them.                                                                                                   |
 
 ## Install
 
@@ -43,21 +42,21 @@ Kairo doesn't check for updates or contact anyone about them. To update, run a n
 
 **Notch panels.** Scroll or swipe on the notch to change panel.
 
-| Panel | What it does |
-| --- | --- |
-| **Music** | Album art, track info, playback controls, a visualizer, and a switch between several playing apps. |
+| Panel              | What it does                                                                                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Music**          | Album art, track info, playback controls, a visualizer, and a switch between several playing apps.                                                 |
 | **Control Center** | Wi-Fi, Bluetooth, airplane mode, microphone, hotspot, Do Not Disturb, volume and brightness. Drag tiles, buttons and sliders into your own layout. |
-| **Status** | Battery, weather and performance widgets, in a layout you choose. |
-| **Calendar** | Day, week, month and agenda views, a timer, a stopwatch and Pomodoro. |
-| **Shelf** | Drop files or text on the notch and drag them out later. |
+| **Status**         | Battery, weather and performance widgets, in a layout you choose.                                                                                  |
+| **Calendar**       | Day, week, month and agenda views, a timer, a stopwatch and Pomodoro.                                                                              |
+| **Shelf**          | Drop files or text on the notch and drag them out later.                                                                                           |
 
 **Visibility modes.** The notch and the dock each have their own.
 
-| Mode | Behavior |
-| --- | --- |
-| **Fixed** | Always visible. The dock reserves screen space like a normal taskbar. |
-| **Smart** | Hides when another window overlaps it and reveals on hover. |
-| **Peek** | Hidden until the cursor reaches the screen edge, or a media event arrives. |
+| Mode      | Behavior                                                                   |
+| --------- | -------------------------------------------------------------------------- |
+| **Fixed** | Always visible. The dock reserves screen space like a normal taskbar.      |
+| **Smart** | Hides when another window overlaps it and reveals on hover.                |
+| **Peek**  | Hidden until the cursor reaches the screen edge, or a media event arrives. |
 
 In Smart and Peek both stay hidden, and click-through, while a fullscreen app is in front.
 
@@ -144,5 +143,3 @@ npm run tauri dev
 ## License
 
 Kairo is open source under the [GPLv3](LICENSE), the same license as the projects it comes from.
-
-

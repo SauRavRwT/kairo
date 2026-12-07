@@ -1,0 +1,30 @@
+:where(
+  .cal-scroll,
+  .cmp-output-list,
+  .cv-list,
+  .cw-sources,
+  .cw-week-events,
+  .cw-list,
+  .popup-apps-scroll,
+  .standalone-body,
+  .settings-content,
+  .city-dropdown,
+  .hub-sidebar,
+  .hub-main,
+  .hub-detail,
+  .volume-mixer-list,
+  .volume-device-list
+) {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

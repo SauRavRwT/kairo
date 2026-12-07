@@ -155,7 +155,7 @@ pub fn trim_tree() -> usize {
 fn ram_saver_enabled(app: &tauri::AppHandle) -> bool {
     crate::utils::get_setting_str(app, "kairo-ram-saver")
         .map(|v| v == "true")
-        .unwrap_or(false)
+        .unwrap_or(true)
 }
 
 pub fn start_reclaim_worker(app: tauri::AppHandle) {

@@ -35,7 +35,7 @@ fn init_com() {
     }
 }
 
-// ---- Airplane mode --------------------------------------------------------------------------
+// Airplane mode 
 
 fn radios() -> Result<Vec<Radio>, String> {
     let list = Radio::GetRadiosAsync().and_then(|op| op.get()).map_err(|e| e.message())?;
@@ -86,7 +86,7 @@ fn set_airplane(enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
-// ---- Microphone -----------------------------------------------------------------------------
+// Microphone
 
 fn microphone() -> Option<IAudioEndpointVolume> {
     unsafe {
@@ -106,7 +106,7 @@ fn set_mic_mute(muted: bool) -> Result<(), String> {
     unsafe { volume.SetMute(muted, std::ptr::null()).map_err(|e| e.message()) }
 }
 
-// ---- Mobile hotspot -------------------------------------------------------------------------
+// Mobile hotspot
 
 fn tethering() -> Option<NetworkOperatorTetheringManager> {
     let profile = NetworkInformation::GetInternetConnectionProfile().ok()?;
@@ -134,7 +134,7 @@ fn set_hotspot_state(enabled: bool) -> Result<(), String> {
     Err(if detail.trim().is_empty() { format!("Windows returned status {}", status.0) } else { detail })
 }
 
-// ---- Commands -------------------------------------------------------------------------------
+// Commands
 
 #[tauri::command]
 pub async fn get_quick_toggles() -> QuickToggles {

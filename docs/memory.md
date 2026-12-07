@@ -125,9 +125,11 @@ Trimming hands the same pages straight back on the next touch as soft faults
 (microseconds, no I/O), which is why a 3 s cadence is cheap. A hidden settings
 window is trimmed like everything else.
 
-Both knobs are user-visible: **Memory Saver** (`kairo-ram-saver`, default off,
-applied live) and **Maximum Memory Saving** (`kairo-ram-ultra`, default off,
-needs a restart because WebView2 arguments are read once).
+Both knobs are user-visible: **Memory Saver** (`kairo-ram-saver`, enabled by
+default unless explicitly disabled and applied live) and **Maximum Memory Saving**
+(`kairo-ram-ultra`, default off, needs a restart because WebView2 arguments are
+read once). An explicit Memory Saver choice is preserved; when enabled, memory
+reclaim only runs after the user and system have been idle.
 
 ### The host stops polling — `services.rs`
 

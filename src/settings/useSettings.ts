@@ -98,7 +98,7 @@ export function useSettings() {
     () => localStorage.getItem("kairo-legacy-mode") === "true"
   );
   const [ramSaver, setRamSaver] = useState(
-    () => localStorage.getItem("kairo-ram-saver") === "true"
+    () => localStorage.getItem("kairo-ram-saver") !== "false"
   );
   const [ramUltra, setRamUltra] = useState(
     () => localStorage.getItem("kairo-ram-ultra") === "true"

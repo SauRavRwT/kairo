@@ -7,6 +7,7 @@ import { PlayIcon, PauseIcon, SkipBackIcon, SkipForwardIcon, MusicNoteIcon, Spea
 import { ChevronRight } from 'lucide-react';
 import { MediaSourceButton, type MediaSession } from "./components/MediaSourceButton";
 import { setVisibleInterval } from "./hooks/visibleInterval";
+import { useWheelSteps } from "./hooks/useWheelSteps";
 
 interface MediaInfo {
   title: string;
@@ -124,11 +125,14 @@ export function CompactMediaPlayer({
   onNextPanel,
 }: CompactMediaPlayerProps) {
   const t = useT();
+  const getVolumeWheelSteps = useWheelSteps();
 
   const scrollVolume = (e: React.WheelEvent) => {
     if (localStorage.getItem("kairo-notch-scroll-volume") !== "true") return;
     e.stopPropagation();
-    const change = e.deltaY < 0 ? 0.02 : -0.02;
+    const steps = getVolumeWheelSteps(e.deltaY, e.deltaMode);
+    if (steps === 0) return;
+    const change = -steps * 0.02;
     onVolumeChange(Math.min(1, Math.max(0, Math.round((volume + change) * 100) / 100)));
   };
   const seekRef = useRef<HTMLInputElement>(null);

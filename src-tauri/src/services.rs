@@ -2191,7 +2191,7 @@ unsafe fn process_mouse_move(app_handle: &AppHandle, cursor: windows::Win32::Fou
             let dock_fg_fs = CURRENT_FOREGROUND_FULLSCREEN_ON_DOCK.load(Ordering::Relaxed);
             let shell_focused = CURRENT_FOREGROUND_SHELL_ON_DOCK.load(Ordering::Relaxed);
 
-            // --- Dock Interaction ---
+            // Dock Interaction
             if let Some(dock_win) = app_handle.get_webview_window("dock") {
                 if dock_win.is_visible().unwrap_or(false) {
                     let mut is_click_interactive = false;
@@ -2310,7 +2310,7 @@ unsafe fn process_mouse_move(app_handle: &AppHandle, cursor: windows::Win32::Fou
                 }
             }
 
-            // --- Main (TopBar) Interaction ---
+            // Main (TopBar) Interaction
             {
                 if let Some(main_win) = app_handle.get_webview_window("main") {
                     if main_win.is_visible().unwrap_or(false) {
@@ -2501,7 +2501,7 @@ unsafe fn process_mouse_move(app_handle: &AppHandle, cursor: windows::Win32::Fou
                 }
             }
 
-            // --- Overlay cursor passthrough ---
+            // Overlay cursor passthrough
             if let Some(ov_win) = app_handle.get_webview_window("overlay") {
                 if fg_fs {
                     let prev = MH_LAST_OV_IGNORE.load(Ordering::Relaxed);

@@ -1,602 +1,1181 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<title>Kairo Remote</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  :root {
-    --bg: #0f0f10;
-    --surface: #1a1a1c;
-    --surface2: #242427;
-    --accent: #5e9bfa;
-    --accent-dim: rgba(94,155,250,0.15);
-    --text: #f0f0f0;
-    --text-dim: #888;
-    --border: rgba(255,255,255,0.08);
-    --radius: 14px;
-    --tab-h: 56px;
-  }
-  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Kairo Remote</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-  /* Status bar */
-  #status-bar { padding: 8px 16px; background: var(--surface); display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); font-size: 12px; }
-  #conn-dot { width: 8px; height: 8px; border-radius: 50%; background: #888; flex-shrink: 0; }
-  #conn-dot.ok { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
-  #conn-dot.err { background: #f87171; }
-  #status-text { color: var(--text-dim); flex: 1; }
-  #vol-display { color: var(--text-dim); }
+    :root {
+      --bg: #0f0f10;
+      --surface: #1a1a1c;
+      --surface2: #242427;
+      --accent: #5e9bfa;
+      --accent-dim: rgba(94, 155, 250, 0.15);
+      --text: #f0f0f0;
+      --text-dim: #888;
+      --border: rgba(255, 255, 255, 0.08);
+      --radius: 14px;
+      --tab-h: 56px;
+    }
 
-  /* Content area */
-  #content { flex: 1; overflow: hidden; position: relative; }
-  .tab-panel { position: absolute; inset: 0; overflow: hidden; display: none; flex-direction: column; }
-  .tab-panel.active { display: flex; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
 
-  /* Tabs */
-  #tabs { display: flex; background: var(--surface); border-top: 1px solid var(--border); height: var(--tab-h); flex-shrink: 0; }
-  .tab-btn { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--text-dim); font-size: 10px; border: none; background: transparent; cursor: pointer; padding: 6px 0; transition: color 0.15s; }
-  .tab-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .tab-btn.active { color: var(--accent); }
+    /* Status bar */
+    #status-bar {
+      padding: 8px 16px;
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
 
-  /* ---- Pairing screen ---- */
-  #pair-screen { position: absolute; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 32px; z-index: 100; }
-  #pair-screen.hidden { display: none; }
-  .pair-logo { font-size: 48px; }
-  .pair-title { font-size: 20px; font-weight: 600; }
-  .pair-desc { color: var(--text-dim); text-align: center; font-size: 14px; line-height: 1.5; }
-  #pin-input { font-size: 28px; letter-spacing: 8px; text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 20px; width: 100%; max-width: 220px; color: var(--text); outline: none; }
-  #pin-input:focus { border-color: var(--accent); }
-  #pair-btn { background: var(--accent); color: #fff; border: none; border-radius: var(--radius); padding: 14px 36px; font-size: 16px; font-weight: 600; cursor: pointer; width: 100%; max-width: 220px; }
-  #pair-error { color: #f87171; font-size: 13px; min-height: 18px; }
+    #conn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #888;
+      flex-shrink: 0;
+    }
 
-  /* ---- Trackpad ---- */
-  #trackpad-area { flex: 1; background: var(--surface); margin: 12px 12px 6px; border-radius: var(--radius); touch-action: none; position: relative; overflow: hidden; }
-  #trackpad-area::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); border: 1px solid var(--border); pointer-events: none; }
-  #trackpad-area.gyro-active { border: 1.5px solid var(--accent); box-shadow: inset 0 0 24px rgba(94,155,250,0.08); }
-  #trackpad-hint { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); color: var(--text-dim); font-size: 13px; pointer-events: none; opacity: 0.5; text-align: center; line-height: 1.6; }
-  .gyro-bar { display: flex; align-items: center; gap: 10px; padding: 0 12px 6px; }
-  #gyro-toggle { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: background .15s; }
-  #gyro-toggle.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
-  .gyro-sens-wrap { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-dim); }
-  #gyro-sens { width: 70px; -webkit-appearance: none; height: 3px; border-radius: 2px; background: var(--surface2); outline: none; }
-  #gyro-sens::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); cursor: pointer; }
-  .btn-row { display: flex; gap: 10px; padding: 0 12px 12px; }
-  .btn-row button { flex: 1; padding: 14px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: 14px; cursor: pointer; }
-  .btn-row button:active { background: var(--accent-dim); }
+    #conn-dot.ok {
+      background: #4ade80;
+      box-shadow: 0 0 6px #4ade80;
+    }
 
-  /* ---- Keyboard ---- */
-  #kb-panel { flex: 1; display: flex; flex-direction: column; padding: 12px; gap: 10px; overflow-y: auto; }
-  #kb-text { font-size: 15px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); outline: none; resize: none; min-height: 80px; }
-  #kb-text:focus { border-color: var(--accent); }
-  .key-grid { display: grid; gap: 8px; }
-  .key-grid.nav { grid-template-columns: repeat(4, 1fr); }
-  .key-grid.special { grid-template-columns: repeat(3, 1fr); }
-  .key-btn { padding: 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 13px; cursor: pointer; text-align: center; }
-  .key-btn:active { background: var(--accent-dim); }
-  #send-text-btn { padding: 14px; background: var(--accent); border: none; border-radius: var(--radius); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+    #conn-dot.err {
+      background: #f87171;
+    }
 
-  /* ---- Media ---- */
-  #media-panel { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; }
-  .media-controls { display: flex; align-items: center; gap: 20px; }
-  .media-btn { background: var(--surface); border: 1px solid var(--border); border-radius: 50%; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.1s; }
-  .media-btn:active { background: var(--accent-dim); }
-  .media-btn.play { width: 72px; height: 72px; background: var(--accent); border-color: var(--accent); }
-  .media-btn.play:active { opacity: 0.85; }
-  .media-btn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .media-btn.play svg { width: 28px; height: 28px; }
-  .vol-row { width: 100%; display: flex; align-items: center; gap: 12px; }
-  .vol-row svg { width: 18px; height: 18px; stroke: var(--text-dim); fill: none; stroke-width: 1.8; flex-shrink: 0; }
-  #vol-slider { flex: 1; -webkit-appearance: none; height: 4px; border-radius: 2px; background: var(--surface2); outline: none; }
-  #vol-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); cursor: pointer; }
-  .mute-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 16px; color: var(--text); font-size: 13px; cursor: pointer; }
-  .mute-btn:active { background: var(--accent-dim); }
+    #status-text {
+      color: var(--text-dim);
+      flex: 1;
+    }
 
-  /* ---- Apps ---- */
-  #apps-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-  #apps-search { margin: 12px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: 14px; outline: none; }
-  #apps-search:focus { border-color: var(--accent); }
-  #apps-list { flex: 1; overflow-y: auto; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 4px; }
-  .app-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--surface); border-radius: 10px; cursor: pointer; }
-  .app-item:active { background: var(--surface2); }
-  .app-icon { width: 32px; height: 32px; border-radius: 6px; object-fit: contain; flex-shrink: 0; }
-  .app-name { font-size: 14px; }
-  .apps-loading { color: var(--text-dim); text-align: center; padding: 24px; font-size: 14px; }
+    #vol-display {
+      color: var(--text-dim);
+    }
 
-  /* ---- Files ---- */
-  #files-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-  #files-path-bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--surface); border-bottom: 1px solid var(--border); }
-  #files-path-bar button { background: none; border: none; color: var(--accent); font-size: 20px; cursor: pointer; padding: 2px 6px; }
-  #current-path { flex: 1; font-size: 12px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #files-list { flex: 1; overflow-y: auto; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; }
-  .file-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface); border-radius: 8px; cursor: pointer; }
-  .file-item:active { background: var(--surface2); }
-  .file-icon { font-size: 18px; flex-shrink: 0; }
-  .file-name { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file-size { font-size: 11px; color: var(--text-dim); flex-shrink: 0; }
-  .files-upload-btn { margin: 12px; padding: 14px; background: var(--surface2); border: 1px dashed var(--border); border-radius: var(--radius); color: var(--text-dim); font-size: 14px; text-align: center; cursor: pointer; }
-  .files-upload-btn:active { background: var(--accent-dim); }
-  #upload-input { display: none; }
-</style>
+    /* Content area */
+    #content {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .tab-panel {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      display: none;
+      flex-direction: column;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    /* Tabs */
+    #tabs {
+      display: flex;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      height: var(--tab-h);
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      color: var(--text-dim);
+      font-size: 10px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      padding: 6px 0;
+      transition: color 0.15s;
+    }
+
+    .tab-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+    }
+
+    /* Pairing screen */
+    #pair-screen {
+      position: absolute;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 32px;
+      z-index: 100;
+    }
+
+    #pair-screen.hidden {
+      display: none;
+    }
+
+    .pair-logo {
+      font-size: 48px;
+    }
+
+    .pair-title {
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    .pair-desc {
+      color: var(--text-dim);
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    #pin-input {
+      font-size: 28px;
+      letter-spacing: 8px;
+      text-align: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 20px;
+      width: 100%;
+      max-width: 220px;
+      color: var(--text);
+      outline: none;
+    }
+
+    #pin-input:focus {
+      border-color: var(--accent);
+    }
+
+    #pair-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      padding: 14px 36px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      max-width: 220px;
+    }
+
+    #pair-error {
+      color: #f87171;
+      font-size: 13px;
+      min-height: 18px;
+    }
+
+    /* Trackpad */
+    #trackpad-area {
+      flex: 1;
+      background: var(--surface);
+      margin: 12px 12px 6px;
+      border-radius: var(--radius);
+      touch-action: none;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #trackpad-area::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      pointer-events: none;
+    }
+
+    #trackpad-area.gyro-active {
+      border: 1.5px solid var(--accent);
+      box-shadow: inset 0 0 24px rgba(94, 155, 250, 0.08);
+    }
+
+    #trackpad-hint {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: var(--text-dim);
+      font-size: 13px;
+      pointer-events: none;
+      opacity: 0.5;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    .gyro-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 12px 6px;
+    }
+
+    #gyro-toggle {
+      flex: 1;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+
+    #gyro-toggle.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .gyro-sens-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    #gyro-sens {
+      width: 70px;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--surface2);
+      outline: none;
+    }
+
+    #gyro-sens::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      padding: 0 12px 12px;
+    }
+
+    .btn-row button {
+      flex: 1;
+      padding: 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .btn-row button:active {
+      background: var(--accent-dim);
+    }
+
+    /* Keyboard */
+    #kb-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 10px;
+      overflow-y: auto;
+    }
+
+    #kb-text {
+      font-size: 15px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      outline: none;
+      resize: none;
+      min-height: 80px;
+    }
+
+    #kb-text:focus {
+      border-color: var(--accent);
+    }
+
+    .key-grid {
+      display: grid;
+      gap: 8px;
+    }
+
+    .key-grid.nav {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .key-grid.special {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .key-btn {
+      padding: 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .key-btn:active {
+      background: var(--accent-dim);
+    }
+
+    #send-text-btn {
+      padding: 14px;
+      background: var(--accent);
+      border: none;
+      border-radius: var(--radius);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Media */
+    #media-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 24px;
+    }
+
+    .media-controls {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .media-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      width: 56px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+
+    .media-btn:active {
+      background: var(--accent-dim);
+    }
+
+    .media-btn.play {
+      width: 72px;
+      height: 72px;
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .media-btn.play:active {
+      opacity: 0.85;
+    }
+
+    .media-btn svg {
+      width: 24px;
+      height: 24px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .media-btn.play svg {
+      width: 28px;
+      height: 28px;
+    }
+
+    .vol-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .vol-row svg {
+      width: 18px;
+      height: 18px;
+      stroke: var(--text-dim);
+      fill: none;
+      stroke-width: 1.8;
+      flex-shrink: 0;
+    }
+
+    #vol-slider {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--surface2);
+      outline: none;
+    }
+
+    #vol-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+    }
+
+    .mute-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 16px;
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .mute-btn:active {
+      background: var(--accent-dim);
+    }
+
+    /* Apps */
+    #apps-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #apps-search {
+      margin: 12px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+
+    #apps-search:focus {
+      border-color: var(--accent);
+    }
+
+    #apps-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .app-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .app-item:active {
+      background: var(--surface2);
+    }
+
+    .app-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .app-name {
+      font-size: 14px;
+    }
+
+    .apps-loading {
+      color: var(--text-dim);
+      text-align: center;
+      padding: 24px;
+      font-size: 14px;
+    }
+
+    /* Files */
+    #files-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #files-path-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    #files-path-bar button {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 20px;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+
+    #current-path {
+      flex: 1;
+      font-size: 12px;
+      color: var(--text-dim);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #files-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .file-item:active {
+      background: var(--surface2);
+    }
+
+    .file-icon {
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .file-name {
+      flex: 1;
+      font-size: 13px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-size {
+      font-size: 11px;
+      color: var(--text-dim);
+      flex-shrink: 0;
+    }
+
+    .files-upload-btn {
+      margin: 12px;
+      padding: 14px;
+      background: var(--surface2);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      color: var(--text-dim);
+      font-size: 14px;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .files-upload-btn:active {
+      background: var(--accent-dim);
+    }
+
+    #upload-input {
+      display: none;
+    }
+  </style>
 </head>
+
 <body>
-
-<!-- Pairing screen -->
-<div id="pair-screen">
-  <div class="pair-logo">📱</div>
-  <div class="pair-title">Kairo Remote</div>
-  <div class="pair-desc">Enter the password shown on your PC to connect.</div>
-  <input id="pin-input" type="tel" inputmode="numeric" maxlength="6" placeholder="2066" autocomplete="off">
-  <div id="pair-error"></div>
-  <button id="pair-btn">Connect</button>
-</div>
-
-<!-- Status bar -->
-<div id="status-bar">
-  <div id="conn-dot"></div>
-  <span id="status-text">Connecting…</span>
-  <span id="vol-display"></span>
-</div>
-
-<!-- Content -->
-<div id="content">
-
-  <!-- Trackpad -->
-  <div id="tab-trackpad" class="tab-panel active">
-    <div id="trackpad-area">
-      <span id="trackpad-hint">Move finger to control cursor<br><small id="gyro-hint" style="display:none;opacity:0.7">Tilt phone to steer</small></span>
+  <!-- Pairing screen -->
+  <div id="pair-screen">
+    <div class="pair-logo">📱</div>
+    <div class="pair-title">Kairo Remote</div>
+    <div class="pair-desc">
+      Enter the password shown on your PC to connect.
     </div>
-    <div class="gyro-bar">
-      <button id="gyro-toggle">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 6v6l4 2"/><circle cx="18" cy="6" r="3"/></svg>
-        Gyro Off
-      </button>
-      <div class="gyro-sens-wrap">
-        <span>Sens</span>
-        <input type="range" id="gyro-sens" min="1" max="15" step="0.5" value="5">
-        <span id="gyro-sens-val">2×</span>
-      </div>
-    </div>
-    <div class="btn-row">
-      <button id="btn-left">Left Click</button>
-      <button id="btn-right">Right Click</button>
-      <button id="btn-mid">Middle</button>
-    </div>
+    <input id="pin-input" type="tel" inputmode="numeric" maxlength="6" placeholder="2066" autocomplete="off" />
+    <div id="pair-error"></div>
+    <button id="pair-btn">Connect</button>
   </div>
 
-  <!-- Keyboard -->
-  <div id="tab-keyboard" class="tab-panel">
-    <div id="kb-panel">
-      <textarea id="kb-text" placeholder="Type here to send text to PC…" rows="3"></textarea>
-      <button id="send-text-btn">Send Text</button>
-      <div class="key-grid nav">
-        <button class="key-btn" data-key="ArrowLeft">◀</button>
-        <button class="key-btn" data-key="ArrowUp">▲</button>
-        <button class="key-btn" data-key="ArrowDown">▼</button>
-        <button class="key-btn" data-key="ArrowRight">▶</button>
-      </div>
-      <div class="key-grid special">
-        <button class="key-btn" data-key="Return">↵ Enter</button>
-        <button class="key-btn" data-key="Backspace">⌫ Back</button>
-        <button class="key-btn" data-key="Tab">⇥ Tab</button>
-        <button class="key-btn" data-key="Escape">Esc</button>
-        <button class="key-btn" data-key="Delete">Del</button>
-        <button class="key-btn" data-key="Home">Home</button>
-        <button class="key-btn" data-key="End">End</button>
-        <button class="key-btn" data-key="PageUp">PgUp</button>
-        <button class="key-btn" data-key="PageDown">PgDn</button>
-      </div>
-    </div>
+  <!-- Status bar -->
+  <div id="status-bar">
+    <div id="conn-dot"></div>
+    <span id="status-text">Connecting…</span>
+    <span id="vol-display"></span>
   </div>
 
-  <!-- Media -->
-  <div id="tab-media" class="tab-panel">
-    <div id="media-panel">
-      <div class="media-controls">
-        <button class="media-btn" id="btn-prev">
-          <svg viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+  <!-- Content -->
+  <div id="content">
+    <!-- Trackpad -->
+    <div id="tab-trackpad" class="tab-panel active">
+      <div id="trackpad-area">
+        <span id="trackpad-hint">Move finger to control cursor<br /><small id="gyro-hint"
+            style="display: none; opacity: 0.7">Tilt phone to steer</small></span>
+      </div>
+      <div class="gyro-bar">
+        <button id="gyro-toggle">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a10 10 0 1 0 10 10" />
+            <path d="M12 6v6l4 2" />
+            <circle cx="18" cy="6" r="3" />
+          </svg>
+          Gyro Off
         </button>
-        <button class="media-btn play" id="btn-play">
-          <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-        </button>
-        <button class="media-btn" id="btn-next">
-          <svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
-        </button>
+        <div class="gyro-sens-wrap">
+          <span>Sens</span>
+          <input type="range" id="gyro-sens" min="1" max="15" step="0.5" value="5" />
+          <span id="gyro-sens-val">2×</span>
+        </div>
       </div>
-      <div class="vol-row">
-        <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/></svg>
-        <input type="range" id="vol-slider" min="0" max="100" value="50">
-        <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      <div class="btn-row">
+        <button id="btn-left">Left Click</button>
+        <button id="btn-right">Right Click</button>
+        <button id="btn-mid">Middle</button>
       </div>
-      <button class="mute-btn" id="btn-mute">🔇 Mute</button>
+    </div>
+
+    <!-- Keyboard -->
+    <div id="tab-keyboard" class="tab-panel">
+      <div id="kb-panel">
+        <textarea id="kb-text" placeholder="Type here to send text to PC…" rows="3"></textarea>
+        <button id="send-text-btn">Send Text</button>
+        <div class="key-grid nav">
+          <button class="key-btn" data-key="ArrowLeft">◀</button>
+          <button class="key-btn" data-key="ArrowUp">▲</button>
+          <button class="key-btn" data-key="ArrowDown">▼</button>
+          <button class="key-btn" data-key="ArrowRight">▶</button>
+        </div>
+        <div class="key-grid special">
+          <button class="key-btn" data-key="Return">↵ Enter</button>
+          <button class="key-btn" data-key="Backspace">⌫ Back</button>
+          <button class="key-btn" data-key="Tab">⇥ Tab</button>
+          <button class="key-btn" data-key="Escape">Esc</button>
+          <button class="key-btn" data-key="Delete">Del</button>
+          <button class="key-btn" data-key="Home">Home</button>
+          <button class="key-btn" data-key="End">End</button>
+          <button class="key-btn" data-key="PageUp">PgUp</button>
+          <button class="key-btn" data-key="PageDown">PgDn</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Media -->
+    <div id="tab-media" class="tab-panel">
+      <div id="media-panel">
+        <div class="media-controls">
+          <button class="media-btn" id="btn-prev">
+            <svg viewBox="0 0 24 24">
+              <polygon points="19 20 9 12 19 4 19 20" />
+              <line x1="5" y1="19" x2="5" y2="5" />
+            </svg>
+          </button>
+          <button class="media-btn play" id="btn-play">
+            <svg viewBox="0 0 24 24">
+              <polygon points="5 3 19 12 5 21 5 3" />
+            </svg>
+          </button>
+          <button class="media-btn" id="btn-next">
+            <svg viewBox="0 0 24 24">
+              <polygon points="5 4 15 12 5 20 5 4" />
+              <line x1="19" y1="5" x2="19" y2="19" />
+            </svg>
+          </button>
+        </div>
+        <div class="vol-row">
+          <svg viewBox="0 0 24 24">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          </svg>
+          <input type="range" id="vol-slider" min="0" max="100" value="50" />
+          <svg viewBox="0 0 24 24">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+        </div>
+        <button class="mute-btn" id="btn-mute">🔇 Mute</button>
+      </div>
+    </div>
+
+    <!-- Apps -->
+    <div id="tab-apps" class="tab-panel">
+      <div id="apps-panel">
+        <input id="apps-search" type="search" placeholder="Search apps…" />
+        <div id="apps-list">
+          <div class="apps-loading">Loading apps…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Files -->
+    <div id="tab-files" class="tab-panel">
+      <div id="files-panel">
+        <div id="files-path-bar">
+          <button id="files-back">‹</button>
+          <span id="current-path">Loading…</span>
+        </div>
+        <div id="files-list"></div>
+        <label class="files-upload-btn">
+          📤 Send file to PC
+          <input type="file" id="upload-input" multiple />
+        </label>
+      </div>
     </div>
   </div>
 
-  <!-- Apps -->
-  <div id="tab-apps" class="tab-panel">
-    <div id="apps-panel">
-      <input id="apps-search" type="search" placeholder="Search apps…">
-      <div id="apps-list"><div class="apps-loading">Loading apps…</div></div>
-    </div>
+  <!-- Tab bar -->
+  <div id="tabs">
+    <button class="tab-btn active" data-tab="trackpad">
+      <svg viewBox="0 0 24 24">
+        <rect x="2" y="3" width="20" height="18" rx="3" />
+        <line x1="2" y1="12" x2="22" y2="12" />
+        <line x1="12" y1="12" x2="12" y2="21" />
+      </svg>
+      Trackpad
+    </button>
+    <button class="tab-btn" data-tab="keyboard">
+      <svg viewBox="0 0 24 24">
+        <rect x="2" y="6" width="20" height="12" rx="2" />
+        <line x1="6" y1="10" x2="6" y2="10" />
+        <line x1="10" y1="10" x2="10" y2="10" />
+        <line x1="14" y1="10" x2="14" y2="10" />
+        <line x1="18" y1="10" x2="18" y2="10" />
+        <line x1="6" y1="14" x2="18" y2="14" />
+      </svg>
+      Keyboard
+    </button>
+    <button class="tab-btn" data-tab="media">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <polygon points="10 8 16 12 10 16 10 8" />
+      </svg>
+      Media
+    </button>
+    <button class="tab-btn" data-tab="apps">
+      <svg viewBox="0 0 24 24">
+        <rect x="3" y="3" width="7" height="7" />
+        <rect x="14" y="3" width="7" height="7" />
+        <rect x="3" y="14" width="7" height="7" />
+        <rect x="14" y="14" width="7" height="7" />
+      </svg>
+      Apps
+    </button>
+    <button class="tab-btn" data-tab="files">
+      <svg viewBox="0 0 24 24">
+        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+      </svg>
+      Files
+    </button>
   </div>
 
-  <!-- Files -->
-  <div id="tab-files" class="tab-panel">
-    <div id="files-panel">
-      <div id="files-path-bar">
-        <button id="files-back">‹</button>
-        <span id="current-path">Loading…</span>
-      </div>
-      <div id="files-list"></div>
-      <label class="files-upload-btn">
-        📤 Send file to PC
-        <input type="file" id="upload-input" multiple>
-      </label>
-    </div>
-  </div>
+  <script>
+    (function () {
+      'use strict';
 
-</div>
+      const WS_PORT = "{{ WS_PORT }}";
+      const HTTP_PORT = "{{ HTTP_PORT }}";
+      const WSS_PORT = "{{ WSS_PORT }}";
+      const HTTPS_PORT = "{{ HTTPS_PORT }}";
+      const HOST = location.hostname;
+      const IS_SECURE = location.protocol === 'https:';
+      const WS_URL = IS_SECURE ? `wss://${HOST}:${WSS_PORT}` : `ws://${HOST}:${WS_PORT}`;
+      const API_URL = `${location.origin}/api`;
 
-<!-- Tab bar -->
-<div id="tabs">
-  <button class="tab-btn active" data-tab="trackpad">
-    <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="12" x2="12" y2="21"/></svg>
-    Trackpad
-  </button>
-  <button class="tab-btn" data-tab="keyboard">
-    <svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="6" y1="10" x2="6" y2="10"/><line x1="10" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="14" y2="10"/><line x1="18" y1="10" x2="18" y2="10"/><line x1="6" y1="14" x2="18" y2="14"/></svg>
-    Keyboard
-  </button>
-  <button class="tab-btn" data-tab="media">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
-    Media
-  </button>
-  <button class="tab-btn" data-tab="apps">
-    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-    Apps
-  </button>
-  <button class="tab-btn" data-tab="files">
-    <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-    Files
-  </button>
-</div>
+      let ws = null;
+      let pin = null;
+      let paired = false;
+      let volume = 0.5;
+      let allApps = [];
+      let filePath = null;
 
-<script>
-(function () {
-  'use strict';
-
-  const WS_PORT    = {{WS_PORT}};
-  const HTTP_PORT  = {{HTTP_PORT}};
-  const WSS_PORT   = {{WSS_PORT}};
-  const HTTPS_PORT = {{HTTPS_PORT}};
-  const HOST       = location.hostname;
-  const IS_SECURE  = location.protocol === 'https:';
-  const WS_URL     = IS_SECURE ? `wss://${HOST}:${WSS_PORT}` : `ws://${HOST}:${WS_PORT}`;
-  const API_URL    = `${location.origin}/api`;
-
-  let ws       = null;
-  let pin      = null;
-  let paired   = false;
-  let volume   = 0.5;
-  let allApps  = [];
-  let filePath = null;
-
-  // ---- WebSocket ----
-  function connect() {
-    setStatus('connecting');
-    ws = new WebSocket(WS_URL);
-    ws.onopen    = () => {};
-    ws.onmessage = onMessage;
-    ws.onclose   = () => { paired = false; setStatus('disconnected'); setTimeout(connect, 3000); };
-    ws.onerror   = () => {};
-  }
-
-  function send(obj) {
-    if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
-  }
-
-  function onMessage(e) {
-    let msg;
-    try { msg = JSON.parse(e.data); } catch { return; }
-    switch (msg.type) {
-      case 'hello':
-        setStatus('unpaired');
-        break;
-      case 'paired':
-        paired = true;
-        volume = msg.volume ?? 0.5;
-        pin    = document.getElementById('pin-input').value;
-        document.getElementById('pair-screen').classList.add('hidden');
-        document.getElementById('vol-slider').value = Math.round(volume * 100);
-        setStatus('connected');
-        loadApps();
-        loadFiles(null);
-        break;
-      case 'pong':
-        break;
-      case 'apps':
-        allApps = msg.data || [];
-        renderApps(document.getElementById('apps-search').value);
-        break;
-      case 'error':
-        document.getElementById('pair-error').textContent = msg.message || 'Error';
-        break;
-    }
-  }
-
-  // ---- Status ----
-  function setStatus(s) {
-    const dot  = document.getElementById('conn-dot');
-    const text = document.getElementById('status-text');
-    dot.className = s === 'connected' ? 'ok' : s === 'disconnected' ? 'err' : '';
-    text.textContent = s === 'connected'   ? 'Connected'
-                     : s === 'disconnected' ? 'Disconnected — retrying…'
-                     : s === 'unpaired'     ? 'Enter PIN to connect'
-                     : 'Connecting…';
-  }
-
-  // ---- Pairing ----
-  document.getElementById('pair-btn').addEventListener('click', () => {
-    const p = document.getElementById('pin-input').value.trim();
-    document.getElementById('pair-error').textContent = '';
-    send({ type: 'pair', pin: p, name: navigator.userAgent.split(')')[0].split('(').pop() || 'Phone' });
-  });
-  document.getElementById('pin-input').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') document.getElementById('pair-btn').click();
-  });
-
-  // ---- Tabs ----
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
-    });
-  });
-
-  // ---- Trackpad ----
-  const pad = document.getElementById('trackpad-area');
-  let lastX = 0, lastY = 0, touching = false, fingers = 0;
-  pad.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    fingers = e.touches.length;
-    if (fingers === 1) { lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; touching = true; }
-  }, { passive: false });
-  pad.addEventListener('touchmove', (e) => {
-    e.preventDefault();
-    if (fingers === 1 && touching) {
-      const dx = (e.touches[0].clientX - lastX) * 2;
-      const dy = (e.touches[0].clientY - lastY) * 2;
-      lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
-      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) send({ type: 'mouseMove', dx: Math.round(dx), dy: Math.round(dy) });
-    } else if (fingers === 2) {
-      const dy = (e.touches[0].clientY - lastY);
-      lastY = e.touches[0].clientY;
-      send({ type: 'mouseScroll', delta: Math.round(-dy / 3) });
-    }
-  }, { passive: false });
-  pad.addEventListener('touchend', (e) => { touching = false; fingers = e.touches.length; });
-
-  // tap detection for click
-  let tapStart = 0;
-  pad.addEventListener('touchstart', () => { tapStart = Date.now(); }, { passive: true });
-  pad.addEventListener('touchend', (e) => {
-    if (Date.now() - tapStart < 180 && e.changedTouches.length === 1) send({ type: 'mouseClick', button: 'left' });
-  });
-
-  document.getElementById('btn-left').addEventListener('click', () => send({ type: 'mouseClick', button: 'left' }));
-  document.getElementById('btn-right').addEventListener('click', () => send({ type: 'mouseClick', button: 'right' }));
-  document.getElementById('btn-mid').addEventListener('click', () => send({ type: 'mouseClick', button: 'middle' }));
-
-  // ---- Keyboard ----
-  document.getElementById('send-text-btn').addEventListener('click', () => {
-    const t = document.getElementById('kb-text').value;
-    if (t) { send({ type: 'keyText', text: t }); document.getElementById('kb-text').value = ''; }
-  });
-  document.querySelectorAll('.key-btn').forEach(btn => {
-    btn.addEventListener('click', () => send({ type: 'keyPress', key: btn.dataset.key }));
-  });
-
-  // ---- Media ----
-  document.getElementById('btn-play').addEventListener('click', () => send({ type: 'media', action: 'playPause' }));
-  document.getElementById('btn-next').addEventListener('click', () => send({ type: 'media', action: 'next' }));
-  document.getElementById('btn-prev').addEventListener('click', () => send({ type: 'media', action: 'prev' }));
-  document.getElementById('btn-mute').addEventListener('click', () => send({ type: 'media', action: 'mute' }));
-
-  let volTimer = null;
-  document.getElementById('vol-slider').addEventListener('input', (e) => {
-    volume = e.target.value / 100;
-    document.getElementById('vol-display').textContent = e.target.value + '%';
-    clearTimeout(volTimer);
-    volTimer = setTimeout(() => send({ type: 'setVolume', value: volume }), 80);
-  });
-
-  // ---- Apps ----
-  function loadApps() { send({ type: 'getApps' }); }
-
-  function renderApps(filter) {
-    const list = document.getElementById('apps-list');
-    const q = (filter || '').toLowerCase();
-    const items = allApps.filter(a => a.name.toLowerCase().includes(q));
-    if (!items.length) { list.innerHTML = '<div class="apps-loading">No apps found</div>'; return; }
-    list.innerHTML = items.map(a => `
-      <div class="app-item" data-path="${escHtml(a.path)}">
-        ${a.icon ? `<img class="app-icon" src="data:image/png;base64,${a.icon}" alt="">` : '<div class="app-icon" style="background:var(--surface2);border-radius:6px;"></div>'}
-        <span class="app-name">${escHtml(a.name)}</span>
-      </div>`).join('');
-    list.querySelectorAll('.app-item').forEach(el => {
-      el.addEventListener('click', () => send({ type: 'launchApp', path: el.dataset.path }));
-    });
-  }
-
-  document.getElementById('apps-search').addEventListener('input', (e) => renderApps(e.target.value));
-
-  // ---- Files ----
-  function loadFiles(path) {
-    filePath = path;
-    const url = `${API_URL}/files?token=${encodeURIComponent(pin || '')}&path=${encodeURIComponent(path || '')}`;
-    fetch(url).then(r => r.json()).then(data => {
-      filePath = data.path;
-      document.getElementById('current-path').textContent = data.path || '/';
-      renderFiles(data.data || []);
-    }).catch(() => {});
-  }
-
-  function renderFiles(entries) {
-    const list = document.getElementById('files-list');
-    if (!entries.length) { list.innerHTML = '<div class="apps-loading">Empty folder</div>'; return; }
-    list.innerHTML = entries.map(f => `
-      <div class="file-item" data-path="${escHtml(f.path)}" data-dir="${f.isDir}">
-        <span class="file-icon">${f.isDir ? '📁' : '📄'}</span>
-        <span class="file-name">${escHtml(f.name)}</span>
-        ${!f.isDir ? `<span class="file-size">${fmtSize(f.size)}</span>` : ''}
-      </div>`).join('');
-    list.querySelectorAll('.file-item').forEach(el => {
-      el.addEventListener('click', () => {
-        if (el.dataset.dir === 'true') loadFiles(el.dataset.path);
-        else downloadFile(el.dataset.path);
-      });
-    });
-  }
-
-  document.getElementById('files-back').addEventListener('click', () => {
-    if (!filePath) return;
-    const parent = filePath.replace(/[/\\][^/\\]*$/, '') || filePath.split(/[/\\]/)[0] + '\\';
-    loadFiles(parent !== filePath ? parent : null);
-  });
-
-  function downloadFile(path) {
-    const a = document.createElement('a');
-    a.href = `${API_URL}/download?token=${encodeURIComponent(pin || '')}&path=${encodeURIComponent(path)}`;
-    a.download = path.split(/[/\\]/).pop();
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  }
-
-  document.getElementById('upload-input').addEventListener('change', async (e) => {
-    for (const file of e.target.files) {
-      const dest = filePath || '';
-      await fetch(`${API_URL}/upload?token=${encodeURIComponent(pin || '')}&to=${encodeURIComponent(dest)}&name=${encodeURIComponent(file.name)}`, {
-        method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' }
-      }).catch(() => {});
-    }
-    loadFiles(filePath);
-    e.target.value = '';
-  });
-
-  // ---- Gyroscope mouse control ----
-  let gyroActive = false;
-  let gyroPrevBeta  = null;
-  let gyroPrevGamma = null;
-  let gyroSens = 5;
-  let gyroThrottle = 0;
-
-  const gyroToggleBtn = document.getElementById('gyro-toggle');
-  const gyroSensInput = document.getElementById('gyro-sens');
-  const gyroSensVal   = document.getElementById('gyro-sens-val');
-  const gyroHint      = document.getElementById('gyro-hint');
-
-  gyroSensInput.addEventListener('input', (e) => {
-    gyroSens = parseFloat(e.target.value);
-    gyroSensVal.textContent = gyroSens.toFixed(1) + '×';
-  });
-
-  function showGyroToast(msg) {
-    const t = document.createElement('div');
-    t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(20,20,22,.95);color:rgba(255,255,255,.9);border-radius:12px;padding:11px 18px;font-size:13px;text-align:center;z-index:9999;border:1px solid rgba(255,255,255,.12);max-width:290px;line-height:1.5;pointer-events:none;';
-    t.textContent = msg;
-    document.body.appendChild(t);
-    setTimeout(() => t.remove(), 5000);
-  }
-
-  async function enableGyro() {
-    // iOS 13+ requires explicit permission
-    if (typeof DeviceOrientationEvent !== 'undefined' &&
-        typeof DeviceOrientationEvent.requestPermission === 'function') {
-      try {
-        const perm = await DeviceOrientationEvent.requestPermission();
-        if (perm !== 'granted') { showGyroToast('⚠️ Gyro permission denied. Allow motion access in Settings › Safari.'); return; }
-      } catch { return; }
-    }
-    if (typeof DeviceOrientationEvent === 'undefined') {
-      showGyroToast('⚠️ Gyroscope not supported on this device.');
-      return;
-    }
-    gyroPrevBeta  = null;
-    gyroPrevGamma = null;
-    gyroActive    = true;
-    document.getElementById('trackpad-area').classList.add('gyro-active');
-    gyroToggleBtn.classList.add('active');
-    gyroToggleBtn.innerHTML = gyroToggleBtn.innerHTML.replace('Gyro Off','Gyro On');
-    gyroHint.style.display = 'inline';
-    window.addEventListener('deviceorientation', onDeviceOrientation, true);
-
-    // Chrome 91+ blocks DeviceOrientationEvent over HTTP (needs HTTPS).
-    // Test if any event fires within 2.5s — if not, the browser is blocking it.
-    let eventFired = false;
-    const probe = () => { eventFired = true; };
-    window.addEventListener('deviceorientation', probe, { once: true });
-    setTimeout(() => {
-      window.removeEventListener('deviceorientation', probe);
-      if (!eventFired && gyroActive) {
-        disableGyro();
-        showGyroToast(`⚠️ Gyro needs HTTPS. Open https://${HOST}:${HTTPS_PORT}/connect and accept the certificate.`);
+      // WebSocket
+      function connect() {
+        setStatus('connecting');
+        ws = new WebSocket(WS_URL);
+        ws.onopen = () => { };
+        ws.onmessage = onMessage;
+        ws.onclose = () => { paired = false; setStatus('disconnected'); setTimeout(connect, 3000); };
+        ws.onerror = () => { };
       }
-    }, 2500);
-  }
 
-  function disableGyro() {
-    gyroActive = false;
-    document.getElementById('trackpad-area').classList.remove('gyro-active');
-    gyroToggleBtn.classList.remove('active');
-    gyroToggleBtn.innerHTML = gyroToggleBtn.innerHTML.replace('Gyro On','Gyro Off');
-    gyroHint.style.display = 'none';
-    window.removeEventListener('deviceorientation', onDeviceOrientation, true);
-    gyroPrevBeta  = null;
-    gyroPrevGamma = null;
-  }
+      function send(obj) {
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+      }
 
-  gyroToggleBtn.addEventListener('click', () => {
-    if (gyroActive) disableGyro(); else enableGyro();
-  });
+      function onMessage(e) {
+        let msg;
+        try { msg = JSON.parse(e.data); } catch { return; }
+        switch (msg.type) {
+          case 'hello':
+            setStatus('unpaired');
+            break;
+          case 'paired':
+            paired = true;
+            volume = msg.volume ?? 0.5;
+            pin = document.getElementById('pin-input').value;
+            document.getElementById('pair-screen').classList.add('hidden');
+            document.getElementById('vol-slider').value = Math.round(volume * 100);
+            setStatus('connected');
+            loadApps();
+            loadFiles(null);
+            break;
+          case 'pong':
+            break;
+          case 'apps':
+            allApps = msg.data || [];
+            renderApps(document.getElementById('apps-search').value);
+            break;
+          case 'error':
+            document.getElementById('pair-error').textContent = msg.message || 'Error';
+            break;
+        }
+      }
 
-  function onDeviceOrientation(e) {
-    if (!gyroActive || !paired) return;
-    const now = Date.now();
-    if (now - gyroThrottle < 16) return; // ~60fps cap
-    gyroThrottle = now;
+      // Status
+      function setStatus(s) {
+        const dot = document.getElementById('conn-dot');
+        const text = document.getElementById('status-text');
+        dot.className = s === 'connected' ? 'ok' : s === 'disconnected' ? 'err' : '';
+        text.textContent = s === 'connected' ? 'Connected'
+          : s === 'disconnected' ? 'Disconnected — retrying…'
+            : s === 'unpaired' ? 'Enter PIN to connect'
+              : 'Connecting…';
+      }
 
-    const beta  = e.beta  ?? 0; // -180..180, front-back tilt
-    const gamma = e.gamma ?? 0; // -90..90,   left-right tilt
+      // Pairing
+      document.getElementById('pair-btn').addEventListener('click', () => {
+        const p = document.getElementById('pin-input').value.trim();
+        document.getElementById('pair-error').textContent = '';
+        send({ type: 'pair', pin: p, name: navigator.userAgent.split(')')[0].split('(').pop() || 'Phone' });
+      });
+      document.getElementById('pin-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') document.getElementById('pair-btn').click();
+      });
 
-    if (gyroPrevBeta === null) { gyroPrevBeta = beta; gyroPrevGamma = gamma; return; }
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        });
+      });
 
-    let rawDx = (gamma - gyroPrevGamma);
-    let rawDy = (beta  - gyroPrevBeta);
-    gyroPrevBeta  = beta;
-    gyroPrevGamma = gamma;
+      // Trackpad
+      const pad = document.getElementById('trackpad-area');
+      let lastX = 0, lastY = 0, touching = false, fingers = 0;
+      pad.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        fingers = e.touches.length;
+        if (fingers === 1) { lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; touching = true; }
+      }, { passive: false });
+      pad.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (fingers === 1 && touching) {
+          const dx = (e.touches[0].clientX - lastX) * 2;
+          const dy = (e.touches[0].clientY - lastY) * 2;
+          lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+          if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) send({ type: 'mouseMove', dx: Math.round(dx), dy: Math.round(dy) });
+        } else if (fingers === 2) {
+          const dy = (e.touches[0].clientY - lastY);
+          lastY = e.touches[0].clientY;
+          send({ type: 'mouseScroll', delta: Math.round(-dy / 3) });
+        }
+      }, { passive: false });
+      pad.addEventListener('touchend', (e) => { touching = false; fingers = e.touches.length; });
 
-    // Exponential acceleration: small tilts stay precise, large tilts move fast
-    const accel = (v) => { const a = Math.abs(v); return Math.sign(v) * (a + a * a * 0.15) * gyroSens; };
-    const dx = Math.round(accel(rawDx));
-    const dy = Math.round(accel(rawDy));
-    if (dx !== 0 || dy !== 0) send({ type: 'mouseMove', dx, dy });
-  }
+      // tap detection for click
+      let tapStart = 0;
+      pad.addEventListener('touchstart', () => { tapStart = Date.now(); }, { passive: true });
+      pad.addEventListener('touchend', (e) => {
+        if (Date.now() - tapStart < 180 && e.changedTouches.length === 1) send({ type: 'mouseClick', button: 'left' });
+      });
 
-  // ---- Helpers ----
-  function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-  function fmtSize(n) {
-    if (n < 1024) return n + ' B';
-    if (n < 1048576) return (n/1024).toFixed(1) + ' KB';
-    if (n < 1073741824) return (n/1048576).toFixed(1) + ' MB';
-    return (n/1073741824).toFixed(2) + ' GB';
-  }
+      document.getElementById('btn-left').addEventListener('click', () => send({ type: 'mouseClick', button: 'left' }));
+      document.getElementById('btn-right').addEventListener('click', () => send({ type: 'mouseClick', button: 'right' }));
+      document.getElementById('btn-mid').addEventListener('click', () => send({ type: 'mouseClick', button: 'middle' }));
 
-  // ---- Start ----
-  connect();
-})();
-</script>
+      // Keyboard
+      document.getElementById('send-text-btn').addEventListener('click', () => {
+        const t = document.getElementById('kb-text').value;
+        if (t) { send({ type: 'keyText', text: t }); document.getElementById('kb-text').value = ''; }
+      });
+      document.querySelectorAll('.key-btn').forEach(btn => {
+        btn.addEventListener('click', () => send({ type: 'keyPress', key: btn.dataset.key }));
+      });
+
+      // Media
+      document.getElementById('btn-play').addEventListener('click', () => send({ type: 'media', action: 'playPause' }));
+      document.getElementById('btn-next').addEventListener('click', () => send({ type: 'media', action: 'next' }));
+      document.getElementById('btn-prev').addEventListener('click', () => send({ type: 'media', action: 'prev' }));
+      document.getElementById('btn-mute').addEventListener('click', () => send({ type: 'media', action: 'mute' }));
+
+      let volTimer = null;
+      document.getElementById('vol-slider').addEventListener('input', (e) => {
+        volume = e.target.value / 100;
+        document.getElementById('vol-display').textContent = e.target.value + '%';
+        clearTimeout(volTimer);
+        volTimer = setTimeout(() => send({ type: 'setVolume', value: volume }), 80);
+      });
+
+      // Apps
+      function loadApps() { send({ type: 'getApps' }); }
+
+      function renderApps(filter) {
+        const list = document.getElementById('apps-list');
+        const q = (filter || '').toLowerCase();
+        const items = allApps.filter(a => a.name.toLowerCase().includes(q));
+        if (!items.length) { list.innerHTML = '<div class="apps-loading">No apps found</div>'; return; }
+        list.innerHTML = items.map(a => `
+            <div class="app-item" data-path="${escHtml(a.path)}">
+              ${a.icon ? `<img class="app-icon" src="data:image/png;base64,${a.icon}" alt="">` : '<div class="app-icon" style="background:var(--surface2);border-radius:6px;"></div>'}
+              <span class="app-name">${escHtml(a.name)}</span>
+            </div>`).join('');
+        list.querySelectorAll('.app-item').forEach(el => {
+          el.addEventListener('click', () => send({ type: 'launchApp', path: el.dataset.path }));
+        });
+      }
+
+      document.getElementById('apps-search').addEventListener('input', (e) => renderApps(e.target.value));
+
+      // Files
+      function loadFiles(path) {
+        filePath = path;
+        const url = `${API_URL}/files?token=${encodeURIComponent(pin || '')}&path=${encodeURIComponent(path || '')}`;
+        fetch(url).then(r => r.json()).then(data => {
+          filePath = data.path;
+          document.getElementById('current-path').textContent = data.path || '/';
+          renderFiles(data.data || []);
+        }).catch(() => { });
+      }
+
+      function renderFiles(entries) {
+        const list = document.getElementById('files-list');
+        if (!entries.length) { list.innerHTML = '<div class="apps-loading">Empty folder</div>'; return; }
+        list.innerHTML = entries.map(f => `
+            <div class="file-item" data-path="${escHtml(f.path)}" data-dir="${f.isDir}">
+              <span class="file-icon">${f.isDir ? '📁' : '📄'}</span>
+              <span class="file-name">${escHtml(f.name)}</span>
+              ${!f.isDir ? `<span class="file-size">${fmtSize(f.size)}</span>` : ''}
+            </div>`).join('');
+        list.querySelectorAll('.file-item').forEach(el => {
+          el.addEventListener('click', () => {
+            if (el.dataset.dir === 'true') loadFiles(el.dataset.path);
+            else downloadFile(el.dataset.path);
+          });
+        });
+      }
+
+      document.getElementById('files-back').addEventListener('click', () => {
+        if (!filePath) return;
+        const parent = filePath.replace(/[/\\][^/\\]*$/, '') || filePath.split(/[/\\]/)[0] + '\\';
+        loadFiles(parent !== filePath ? parent : null);
+      });
+
+      function downloadFile(path) {
+        const a = document.createElement('a');
+        a.href = `${API_URL}/download?token=${encodeURIComponent(pin || '')}&path=${encodeURIComponent(path)}`;
+        a.download = path.split(/[/\\]/).pop();
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      }
+
+      document.getElementById('upload-input').addEventListener('change', async (e) => {
+        for (const file of e.target.files) {
+          const dest = filePath || '';
+          await fetch(`${API_URL}/upload?token=${encodeURIComponent(pin || '')}&to=${encodeURIComponent(dest)}&name=${encodeURIComponent(file.name)}`, {
+            method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' }
+          }).catch(() => { });
+        }
+        loadFiles(filePath);
+        e.target.value = '';
+      });
+
+      // Gyroscope mouse control
+      let gyroActive = false;
+      let gyroPrevBeta = null;
+      let gyroPrevGamma = null;
+      let gyroSens = 5;
+      let gyroThrottle = 0;
+
+      const gyroToggleBtn = document.getElementById('gyro-toggle');
+      const gyroSensInput = document.getElementById('gyro-sens');
+      const gyroSensVal = document.getElementById('gyro-sens-val');
+      const gyroHint = document.getElementById('gyro-hint');
+
+      gyroSensInput.addEventListener('input', (e) => {
+        gyroSens = parseFloat(e.target.value);
+        gyroSensVal.textContent = gyroSens.toFixed(1) + '×';
+      });
+
+      function showGyroToast(msg) {
+        const t = document.createElement('div');
+        t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:rgba(20,20,22,.95);color:rgba(255,255,255,.9);border-radius:12px;padding:11px 18px;font-size:13px;text-align:center;z-index:9999;border:1px solid rgba(255,255,255,.12);max-width:290px;line-height:1.5;pointer-events:none;';
+        t.textContent = msg;
+        document.body.appendChild(t);
+        setTimeout(() => t.remove(), 5000);
+      }
+
+      async function enableGyro() {
+        // iOS 13+ requires explicit permission
+        if (typeof DeviceOrientationEvent !== 'undefined' &&
+          typeof DeviceOrientationEvent.requestPermission === 'function') {
+          try {
+            const perm = await DeviceOrientationEvent.requestPermission();
+            if (perm !== 'granted') { showGyroToast('⚠️ Gyro permission denied. Allow motion access in Settings › Safari.'); return; }
+          } catch { return; }
+        }
+        if (typeof DeviceOrientationEvent === 'undefined') {
+          showGyroToast('⚠️ Gyroscope not supported on this device.');
+          return;
+        }
+        gyroPrevBeta = null;
+        gyroPrevGamma = null;
+        gyroActive = true;
+        document.getElementById('trackpad-area').classList.add('gyro-active');
+        gyroToggleBtn.classList.add('active');
+        gyroToggleBtn.innerHTML = gyroToggleBtn.innerHTML.replace('Gyro Off', 'Gyro On');
+        gyroHint.style.display = 'inline';
+        window.addEventListener('deviceorientation', onDeviceOrientation, true);
+
+        // Chrome 91+ blocks DeviceOrientationEvent over HTTP (needs HTTPS).
+        // Test if any event fires within 2.5s — if not, the browser is blocking it.
+        let eventFired = false;
+        const probe = () => { eventFired = true; };
+        window.addEventListener('deviceorientation', probe, { once: true });
+        setTimeout(() => {
+          window.removeEventListener('deviceorientation', probe);
+          if (!eventFired && gyroActive) {
+            disableGyro();
+            showGyroToast(`⚠️ Gyro needs HTTPS. Open https://${HOST}:${HTTPS_PORT}/connect and accept the certificate.`);
+          }
+        }, 2500);
+      }
+
+      function disableGyro() {
+        gyroActive = false;
+        document.getElementById('trackpad-area').classList.remove('gyro-active');
+        gyroToggleBtn.classList.remove('active');
+        gyroToggleBtn.innerHTML = gyroToggleBtn.innerHTML.replace('Gyro On', 'Gyro Off');
+        gyroHint.style.display = 'none';
+        window.removeEventListener('deviceorientation', onDeviceOrientation, true);
+        gyroPrevBeta = null;
+        gyroPrevGamma = null;
+      }
+
+      gyroToggleBtn.addEventListener('click', () => {
+        if (gyroActive) disableGyro(); else enableGyro();
+      });
+
+      function onDeviceOrientation(e) {
+        if (!gyroActive || !paired) return;
+        const now = Date.now();
+        if (now - gyroThrottle < 16) return; // ~60fps cap
+        gyroThrottle = now;
+
+        const beta = e.beta ?? 0; // -180..180, front-back tilt
+        const gamma = e.gamma ?? 0; // -90..90,   left-right tilt
+
+        if (gyroPrevBeta === null) { gyroPrevBeta = beta; gyroPrevGamma = gamma; return; }
+
+        let rawDx = (gamma - gyroPrevGamma);
+        let rawDy = (beta - gyroPrevBeta);
+        gyroPrevBeta = beta;
+        gyroPrevGamma = gamma;
+
+        // Exponential acceleration: small tilts stay precise, large tilts move fast
+        const accel = (v) => { const a = Math.abs(v); return Math.sign(v) * (a + a * a * 0.15) * gyroSens; };
+        const dx = Math.round(accel(rawDx));
+        const dy = Math.round(accel(rawDy));
+        if (dx !== 0 || dy !== 0) send({ type: 'mouseMove', dx, dy });
+      }
+
+      // Helpers
+      function escHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function fmtSize(n) {
+        if (n < 1024) return n + ' B';
+        if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+        if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+        return (n / 1073741824).toFixed(2) + ' GB';
+      }
+
+      // Start
+      connect();
+    })();
+  </script>
 </body>
+
 </html>
