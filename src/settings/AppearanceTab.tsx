@@ -89,13 +89,17 @@ export function AppearanceTab({
                   className={`style-tile${themeStyle === style ? " active" : ""}`}
                   onClick={() => handleThemeStyleChange(style)}
                 >
-                  <span className={`style-tile-preview style-preview-${style}`}>
+                  <span className={`style-tile-preview style-preview-${style}`} aria-hidden="true">
+                    <span className="style-tile-window">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
                     <span className="style-tile-pill">
                       <i />
                       <i />
                     </span>
                     <span className="style-tile-dock">
-                      <i />
                       <i />
                       <i />
                       <i />
