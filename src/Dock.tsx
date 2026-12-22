@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, memo } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, memo } from 'react';
 import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import { invoke } from '@tauri-apps/api/core';
 import { emit, listen } from '@tauri-apps/api/event';
@@ -371,6 +371,7 @@ function DockPreviewTooltip({
                 {prev.image ? (
                   <img
                     src={prev.image}
+                    decoding="async"
                     alt={`Preview ${idx}`}
                     className={`preview-thumb-img ${isLive ? 'is-live' : ''}`}
                   />
@@ -378,7 +379,7 @@ function DockPreviewTooltip({
                   !isLive && (
                     <div className="preview-fallback">
                       {app.icon ? (
-                        <img src={app.icon} alt="" />
+                        <img src={app.icon} alt="" decoding="async" />
                       ) : (
                         <svg
                           className="preview-fallback-glyph"
@@ -400,7 +401,7 @@ function DockPreviewTooltip({
                 )}
               </div>
               <div className="preview-label">
-                {app.icon && <img src={app.icon} alt="" />}
+                {app.icon && <img src={app.icon} alt="" decoding="async" />}
                 <span>{prev.title || app.name}</span>
               </div>
               <button
@@ -496,6 +497,29 @@ const Dock = memo(function Dock() {
   const iconPickerTargetRef = useRef<string | null>(null);
   const toastTimerRef = useRef<any>(null);
   const dockRef = useRef<HTMLDivElement>(null);
+  // Natural size of the icon row. The expanded dock springs to these numbers instead of 'auto',
+  // so adding or removing an icon animates the real width (no framer `layout` scale transform,
+  // which stretched the icons and outline and fought the width spring mid-resize).
+  const [contentSize, setContentSize] = useState<{ w: number; h: number } | null>(null);
+  const contentObserverRef = useRef<ResizeObserver | null>(null);
+  const measureContentRef = useCallback((el: HTMLDivElement | null) => {
+    contentObserverRef.current?.disconnect();
+    contentObserverRef.current = null;
+    if (!el) return;
+    const measure = () => {
+      // offsetWidth/Height ignore transforms, so the dock's scale and the icons' hover/entry
+      // scale never feed back into the target size.
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      if (!w || !h) return;
+      setContentSize(prev => (prev && prev.w === w && prev.h === h ? prev : { w, h }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    contentObserverRef.current = observer;
+  }, []);
+  useEffect(() => () => contentObserverRef.current?.disconnect(), []);
   const [popupBottom, setPopupBottom] = useState(56);
   const [scale, setScale] = useState(() => parseFloat(localStorage.getItem("kairo-scale") || "1.0"));
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
@@ -1436,15 +1460,16 @@ const Dock = memo(function Dock() {
       <div style={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'flex-end' }}>
         <motion.div
           ref={dockRef}
-          layout={!startupAnimating}
           className={`dock ${isExpanded && !isHidden ? 'dock-expanded' : ''} ${isImpacted && !isExpanded && !isHidden ? 'dock-impacted' : ''} ${dockIconOnly ? 'dock-icon-only' : ''} ${dockIconShape === 'circle' ? 'dock-icons-circle' : ''} ${isAdaptive ? 'dock-adaptive' : ''}`}
           onMouseEnter={() => setIsDockHovered(true)}
           onMouseLeave={() => { setIsDockHovered(false); setHoveredApp(null); setPressedApp(null); }}
         initial={{ y: -800, opacity: 1, width: 34, height: 34, borderTopLeftRadius: 17, borderTopRightRadius: 17, borderBottomLeftRadius: 17, borderBottomRightRadius: 17 }}
         animate={{
           y: !isReady ? -800 : (isHidden ? 100 : 0),
-          width: isExpanded && !isHidden ? (isAdaptive ? adaptiveWidth : 'auto') : 34,
-          height: isExpanded && !isHidden ? 'auto' : 34,
+          // .dock is content-box, so the icon row's size is exactly the width/height to animate to.
+          // 'auto' only until the first measurement lands (the same frame the row mounts).
+          width: isExpanded && !isHidden ? (isAdaptive ? adaptiveWidth : (contentSize?.w ?? 'auto')) : 34,
+          height: isExpanded && !isHidden ? (contentSize?.h ?? 'auto') : 34,
           borderTopLeftRadius: (isImpacted || isExpanded) && !isHidden ? 18 : 17,
           borderTopRightRadius: (isImpacted || isExpanded) && !isHidden ? 18 : 17,
           borderBottomLeftRadius: (isImpacted || isExpanded) && !isHidden ? 0 : 17,
@@ -1457,7 +1482,6 @@ const Dock = memo(function Dock() {
           // Critically damped so the dock grows and settles without wobbling
           width: DOCK_SPRING,
           height: DOCK_SPRING,
-          layout: isDragging ? { duration: 0 } : { type: "spring", stiffness: 300, damping: 35 },
           borderTopLeftRadius: DOCK_SPRING,
           borderTopRightRadius: DOCK_SPRING,
           borderBottomLeftRadius: DOCK_SPRING,
@@ -1478,6 +1502,7 @@ const Dock = memo(function Dock() {
           {isExpanded && (
             <motion.div
               key="dock-content"
+              ref={measureContentRef}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}

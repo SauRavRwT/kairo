@@ -193,7 +193,7 @@ export function CompactMediaPlayer({
     invoke('media_seek', { positionMs: seekPos }).catch(() => {});
   }, [displayPosition]);
 
-  const progressPercent = durationMs > 0 ? (displayPosition / durationMs) * 100 : 0;
+  const progressPercent = durationMs > 0 ? Math.min(100, Math.max(0, (displayPosition / durationMs) * 100)) : 0;
 
   return (
     <div className="cmp">
@@ -244,7 +244,9 @@ export function CompactMediaPlayer({
         <div className="cmp-row cmp-row-progress">
           <span className="cmp-time">{formatTime(displayPosition)}</span>
           <div className="cmp-track-bar">
-            <div className="cmp-track-fill" style={{ width: `${progressPercent}%` }} />
+            <div className="cmp-track-clip">
+              <div className="cmp-track-fill" style={{ transform: `translateX(${progressPercent - 100}%)` }} />
+            </div>
             {seekEnabled && (
               <input
                 ref={seekRef}
@@ -336,7 +338,7 @@ export function CompactMediaPlayer({
             <div className="cmp-volume-row" onWheel={scrollVolume}>
               <VolumeLowIcon size={14} style={{ opacity: 0.65, flexShrink: 0 }} />
               <div className="cmp-volume-track">
-                <div className="cmp-volume-fill" style={{ width: `${volume * 100}%` }} />
+                <div className="cmp-volume-fill" style={{ transform: `translateX(${(volume - 1) * 100}%)` }} />
                 <input
                   type="range"
                   className="cmp-volume-slider"

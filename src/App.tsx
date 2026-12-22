@@ -2318,7 +2318,7 @@ function App() {
                               onClick={(e) => e.stopPropagation()}
                               className="premium-slider"
                             />
-                            <div className="slider-progress-fill" style={{ width: `${displayVolume * 100}%` }} />
+                            <div className="slider-progress-fill" style={{ transform: `translateX(${(displayVolume - 1) * 100}%)` }} />
                           </div>
                           <button className="volume-end-btn" onClick={(e) => { e.stopPropagation(); handleVolumeChange(1); }} onPointerDown={(e) => e.stopPropagation()} aria-label={t("cc.volume")}>
                             <VolumeHighIcon size={16} style={{ opacity: 0.65 }} />

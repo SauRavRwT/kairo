@@ -228,7 +228,7 @@ export function NotchShelf({ items, dropActive, onReorder, onRemove, onClear, on
                   >
                     <div className="shelf-thumb">
                       {item.thumb ? (
-                        <img src={item.thumb} alt="" draggable={false} />
+                        <img src={item.thumb} alt="" decoding="async" draggable={false} />
                       ) : text ? (
                         <pre className={`shelf-preview${text.length < 24 ? " short" : ""}`}>{text}</pre>
                       ) : (

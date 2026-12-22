@@ -28,3 +28,17 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Keyboard focus: a soft ring that follows each control's own rounded corners. Wrapped in :where()
+   so it has zero specificity and any component's own focus style still wins. Text inputs are left
+   out: they already show focus through their border. */
+:where(button, a, select, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid
+    color-mix(in srgb, var(--kairo-highlight, #4c8dff) 70%, transparent);
+  outline-offset: 2px;
+}
+
+/* Images are never dragged as ghost images out of the shell's transparent windows */
+img {
+  -webkit-user-drag: none;
+}

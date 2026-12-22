@@ -304,19 +304,15 @@
 
 .light-mode .notch-ambient-glow::after {
   background: radial-gradient(
-    ellipse at center,
-    transparent 25%,
-    rgba(255, 255, 255, 0.3) 55%,
-    var(--notch-bg, var(--kairo-bg)) 88%
+    75% 110% at 50% 20%,
+    transparent 20%,
+    color-mix(in srgb, var(--notch-bg, var(--kairo-bg)) 45%, transparent) 55%,
+    var(--notch-bg, var(--kairo-bg)) 100%
   );
 }
 
-:root:is(.style-frosted, .style-liquid, .style-fluid)
-  .dock:not(.dock-icon-only)
-  .dock-icon {
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
+/* No per-icon backdrop-filter: the wallpaper behind the dock is already a pre-blurred copy, so a
+   second blur looked the same but re-rendered once per icon on every magnify/hover frame. */
 
 :root:is(.style-frosted, .style-liquid, .style-fluid)
   .dock:not(.dock-icon-only)

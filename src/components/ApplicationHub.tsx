@@ -513,7 +513,7 @@ export function ApplicationHub({
                 </button>
                 <div className="hub-detail-icon">
                   {listIcons[detailApp.path] ? (
-                    <img src={listIcons[detailApp.path]} alt="" draggable={false} />
+                    <img src={listIcons[detailApp.path]} alt="" decoding="async" draggable={false} />
                   ) : (
                     <span className="hub-detail-initial">{detailApp.name[0]}</span>
                   )}
@@ -621,6 +621,7 @@ function HubAppItem({
           <img
             src={icon}
             alt=""
+            decoding="async"
             draggable={false}
             style={{ opacity: 0 }}
             onLoad={(e) => {

@@ -124,7 +124,7 @@ fn remove_registry(all_users: bool) {
         let subkey_w = wide(UNINSTALL_SUBKEY);
         let _ = RegDeleteTreeW(root, PCWSTR(subkey_w.as_ptr()));
         // NSIS keys this by publisher; installs made before the rename used "Kairo"
-        for publisher in ["nitinrawat", "Kairo"] {
+        for publisher in ["sauravrawat", "Kairo"] {
             let install_key = wide(&format!(r"Software\{}\{}", publisher, crate::uninstall_registry::PRODUCT_NAME));
             let _ = RegDeleteTreeW(root, PCWSTR(install_key.as_ptr()));
         }

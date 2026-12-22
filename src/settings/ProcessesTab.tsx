@@ -25,7 +25,7 @@ function ProcessIcon({ path }: { path: string | null }) {
 
   return (
     <div className="process-icon">
-      {icon ? <img src={icon} alt="" /> : <div className="process-icon-fallback" />}
+      {icon ? <img src={icon} alt="" decoding="async" loading="lazy" /> : <div className="process-icon-fallback" />}
     </div>
   );
 }

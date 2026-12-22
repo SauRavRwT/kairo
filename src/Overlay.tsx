@@ -128,7 +128,7 @@ function MixerTile({
         <motion.div
           className="volume-mixer-fill"
           initial={false}
-          animate={{ height: `${percentage}%` }}
+          animate={{ y: `${100 - percentage}%` }}
           transition={{ type: "spring", stiffness: 300, damping: 35 }}
         />
       </div>
@@ -495,7 +495,7 @@ function VolumeNotch({
             <motion.div
               className="volume-notch-fill"
               initial={false}
-              animate={{ height: isMuted ? "0%" : `${percentage}%` }}
+              animate={{ y: isMuted ? "100%" : `${100 - percentage}%` }}
               transition={{ type: "spring", stiffness: 300, damping: 35 }}
             />
           </div>
@@ -693,7 +693,7 @@ function BrightnessNotch({
             <motion.div
               className="brightness-notch-fill"
               initial={false}
-              animate={{ height: `${brightness}%` }}
+              animate={{ y: `${100 - brightness}%` }}
               transition={{ type: "spring", stiffness: 300, damping: 35 }}
             />
           </div>

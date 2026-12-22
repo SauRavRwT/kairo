@@ -34,14 +34,15 @@ body {
   background: rgba(0, 0, 0, 0.7);
   color: white;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: 10px;
   font-size: 12px;
   font-family:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
     sans-serif;
   pointer-events: none;
   opacity: 0;
-  transition: all 0.2s ease;
+  transition: 0.2s ease;
+  transition-property: background-color, color, border-color, opacity, transform, box-shadow;
   white-space: nowrap;
 }
 
@@ -76,7 +77,7 @@ body {
   background: rgba(0, 0, 0, 0.85);
   color: white;
   padding: 5px 10px;
-  border-radius: 6px;
+  border-radius: 10px;
   font-size: 11px;
   font-weight: 500;
   font-family:
@@ -380,7 +381,7 @@ body {
   height: 14px;
   aspect-ratio: auto;
   flex: 0 0 auto;
-  border-radius: 3px;
+  border-radius: 5px;
   background: transparent;
   box-shadow: none;
   object-fit: contain;
@@ -393,6 +394,8 @@ body {
 }
 
 .dock {
+  /* Dock.tsx animates width/height to the icon row's measured size, which assumes content-box */
+  box-sizing: content-box;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -423,6 +426,8 @@ body {
   align-items: center;
   gap: 12px;
   overflow: visible;
+  /* Keep its natural width while the dock springs past it, so the measurement never feeds back */
+  flex-shrink: 0;
 }
 
 .dock-reorder-group {
@@ -461,10 +466,10 @@ body {
   left: -13px;
   -webkit-mask-image: radial-gradient(
     circle at 0% 0%,
-    transparent 12.5px,
+    transparent 12px,
     black 13px
   );
-  mask-image: radial-gradient(circle at 0% 0%, transparent 12.5px, black 13px);
+  mask-image: radial-gradient(circle at 0% 0%, transparent 12px, black 13px);
   background: var(--kairo-bg, rgba(0, 0, 0, 0.8));
 }
 
@@ -472,12 +477,12 @@ body {
   right: -13px;
   -webkit-mask-image: radial-gradient(
     circle at 100% 0%,
-    transparent 12.5px,
+    transparent 12px,
     black 13px
   );
   mask-image: radial-gradient(
     circle at 100% 0%,
-    transparent 12.5px,
+    transparent 12px,
     black 13px
   );
   background: var(--kairo-bg, rgba(0, 0, 0, 0.8));
@@ -606,7 +611,7 @@ body {
   width: 14px;
   height: 3px;
   background: var(--kairo-highlight, white);
-  border-radius: 2px;
+  border-radius: 999px;
   box-shadow: 0 0 4px var(--kairo-highlight, rgba(255, 255, 255, 0.6));
   transition: width 0.15s ease;
 }
@@ -671,7 +676,7 @@ body {
 .grid-dot {
   width: 100%;
   height: 100%;
-  border-radius: 2px;
+  border-radius: 999px;
   opacity: 0.9;
 }
 
@@ -719,10 +724,11 @@ body {
   padding: 8px 12px;
   color: var(--kairo-text, white);
   font-size: 13px;
-  border-radius: 6px;
+  border-radius: 9px;
   cursor: pointer;
   font-weight: 500;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition-property: background-color, color, border-color, opacity, transform, box-shadow;
 }
 
 .menu-item:hover {
@@ -873,7 +879,7 @@ body {
 
 .popup-apps-scroll::-webkit-scrollbar-thumb {
   background: var(--kairo-scrollbar-thumb, rgba(255, 255, 255, 0.08));
-  border-radius: 2px;
+  border-radius: 999px;
 }
 
 .popup-app-row {
@@ -912,7 +918,7 @@ body {
 .popup-skeleton-line {
   flex: 1;
   height: 12px;
-  border-radius: 6px;
+  border-radius: 999px;
 }
 
 @keyframes popup-pulse {
@@ -990,7 +996,8 @@ body {
   font-weight: 500;
   color: var(--kairo-text-muted, rgba(255, 255, 255, 0.25));
   opacity: 0;
-  transition: all 0.15s ease;
+  transition: 0.15s ease;
+  transition-property: background-color, color, border-color, opacity, transform, box-shadow;
   flex-shrink: 0;
 }
 
@@ -1131,7 +1138,7 @@ body {
   flex-shrink: 0;
   width: 7px;
   margin: 6px 2px 6px 8px;
-  border-radius: 4px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.16);
   cursor: pointer;
   transition: background 0.15s ease;

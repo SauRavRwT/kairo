@@ -72,7 +72,7 @@ pub fn remove_uninstall_entry(all_users: bool) -> windows::core::Result<()> {
         let root = if all_users { HKEY_LOCAL_MACHINE } else { HKEY_CURRENT_USER };
         let subkey_w = wide(UNINSTALL_SUBKEY);
         // NSIS keys this by publisher; installs made before the rename used "Kairo"
-        for key in [r"Software\nitinrawat\Kairo (カイロ)", r"Software\Kairo\Kairo (カイロ)"] {
+        for key in [r"Software\SauRavRwT\Kairo (カイロ)", r"Software\Kairo\Kairo (カイロ)"] {
             let install_key = wide(key);
             let _ = RegDeleteTreeW(root, PCWSTR(install_key.as_ptr()));
         }
